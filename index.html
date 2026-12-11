@@ -482,7 +482,7 @@ function load(){
       if(!Array.isArray(parsed))throw new Error('El respaldo existente no tiene el formato esperado');
       // Preserve the original stored data verbatim. Do not silently overwrite bad entries.
       items=parsed.filter(validItem);
-      if(parsed.length!==items.length)showToast('⚠️ Algunos registros no pudieron cargarse; exporta un respaldo');
+      if(parsed.length!==items.length){storageReadFailed=true;showToast('⚠️ Algunos registros no pudieron cargarse; exporta un respaldo');}
       return;
     }
   }catch(error){
