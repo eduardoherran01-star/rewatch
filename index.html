@@ -132,6 +132,14 @@ body { overflow: hidden; }
   overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
 }
 #tabs::-webkit-scrollbar { display: none; }
+#category-filter { display:flex;gap:8px;padding:4px 16px 10px;overflow-x:auto;scrollbar-width:none;flex-shrink:0; }
+.category-chip { border:1px solid var(--border);background:var(--surface);border-radius:18px;padding:7px 12px;font-size:11px;font-weight:700;color:#777;white-space:nowrap;cursor:pointer;font-family:inherit; }
+.category-chip.active { border-color:#405DE6;color:#405DE6;background:#eef2ff; }
+.card-category { font-size:10px;color:#605fc1;font-weight:700;margin-bottom:6px; }
+.reminder-due { color:#c2410c;font-weight:800; }
+.field-hint { color:#888;font-size:11px;line-height:1.45;margin:-10px 0 14px; }
+textarea.txt-input { min-height:65px;resize:vertical; }
+
 
 .tab {
   flex-shrink: 0; padding: 7px 14px; border-radius: 20px;
@@ -412,6 +420,7 @@ body { overflow: hidden; }
   </div>
 
   <div id="tabs"></div>
+  <div id="category-filter" aria-label="Filtrar por categoría"></div>
 
   <div id="content">
     <div id="grid"></div>
@@ -451,7 +460,7 @@ const PR = {
   low:   { label:'Baja',  emoji:'🟢', desc:'Cuando pueda', days:30, g:'linear-gradient(135deg,#26de81,#20bf6b)' },
 };
 
-let items=[], tab='all', shareStep=0, shareUrl='', sharePri=null;
+let items=[], tab='all', categoryFilter='', shareStep=0, shareUrl='', sharePri=null;
 
 function safeUrl(raw){try{const u=new URL(String(raw||'').trim());return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
 function hostMatches(host,domain){return host===domain||host.endsWith('.'+domain);}
@@ -462,12 +471,16 @@ function alreadySaved(raw){const n=normalUrl(raw);return !!n&&items.some(i=>norm
 function et(u=''){ try{ const x=new URL(u),p=x.pathname.split('/').filter(Boolean); return p.length>1?'Video de @'+p[0]:'Video · '+x.hostname.replace('www.',''); }catch{ return'Video guardado'; } }
 function expired(i){ return new Date()>new Date(i.expiresAt); }
 function dl(i){ const d=Math.ceil((new Date(i.expiresAt)-new Date())/86400000); return d<=0?'Vencido':d===1?'Vence hoy':d+'d restantes'; }
-function mkItem(url,pri,title){ const valid=safeUrl(url);if(!valid||!PR[pri])throw new Error('Enlace o prioridad inválidos');const pl=dp(valid),days=PR[pri].days,exp=new Date();exp.setDate(exp.getDate()+days);return{id:Date.now()+Math.random(),url:valid,platform:pl,priority:pri,title:title||et(valid),createdAt:new Date().toISOString(),expiresAt:exp.toISOString(),watched:false}; }
+function mkItem(url,pri,title){ const valid=safeUrl(url);if(!valid||!PR[pri])throw new Error('Enlace o prioridad inválidos');const pl=dp(valid),days=PR[pri].days,exp=new Date();exp.setDate(exp.getDate()+days);return{id:Date.now()+Math.random(),url:valid,platform:pl,priority:pri,title:title||et(valid),category:'',notes:'',reminderAt:null,createdAt:new Date().toISOString(),expiresAt:exp.toISOString(),watched:false}; }
 
 function validItem(raw){
   if(!raw || typeof raw!=='object' || !safeUrl(raw.url) || !PR[raw.priority])return false;
   if(typeof raw.title!=='string' || typeof raw.platform!=='string' || typeof raw.watched!=='boolean')return false;
   if((typeof raw.id!=='number' || !Number.isFinite(raw.id)) && (typeof raw.id!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(raw.id)))return false;
+  if(raw.category!==undefined && (typeof raw.category!=='string' || raw.category.length>80))return false;
+  if(raw.notes!==undefined && (typeof raw.notes!=='string' || raw.notes.length>2000))return false;
+  if(raw.reminderAt!==undefined && raw.reminderAt!==null &&
+    (typeof raw.reminderAt!=='string' || !Number.isFinite(Date.parse(raw.reminderAt))))return false;
   return !Number.isNaN(Date.parse(raw.expiresAt)) && !Number.isNaN(Date.parse(raw.createdAt));
 }
 function save(){
@@ -507,9 +520,23 @@ function exportBackup(){
   }catch(error){console.error('Error exportando respaldo',error);showToast('⚠️ No se pudo exportar');}
 }
 
+function normalizeCategory(value){return String(value??'').trim().replace(/\s+/g,' ').slice(0,40);}
+function categories(){return [...new Set(items.map(i=>normalizeCategory(i.category)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));}
+function categoryOptions(current=''){return [...new Set([...categories(),normalizeCategory(current)].filter(Boolean))].map(v=>`<option value="${esc(v)}"></option>`).join('');}
+function localDateInput(iso){if(!iso)return '';const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';const offset=d.getTimezoneOffset()*60000;return new Date(d.getTime()-offset).toISOString().slice(0,16);}
+function reminderFromInput(value){if(!value)return null;const date=new Date(value);if(!Number.isFinite(date.getTime()))throw new Error('Fecha inválida');return date.toISOString();}
+function reminderDue(item,now=Date.now()){return !!item.reminderAt && !item.watched && new Date(item.reminderAt).getTime()<=now;}
+function reminderLabel(item){if(!item.reminderAt)return '';const d=new Date(item.reminderAt);return (reminderDue(item)?'🔔 Recordatorio pendiente: ':'🔔 Recordatorio: ')+d.toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'});}
+function renderCategories(){
+  const el=document.getElementById('category-filter');if(!el)return;
+  el.innerHTML='';
+  const names=['',...categories()];
+  if(categoryFilter && !names.includes(categoryFilter))categoryFilter='';
+  names.forEach(name=>{const b=document.createElement('button');b.type='button';b.className='category-chip'+(name===categoryFilter?' active':'');b.textContent=name||'📁 Todas las categorías';b.onclick=()=>{categoryFilter=name;renderCategories();renderGrid();};el.appendChild(b);});
+}
 function counts(){ return{ all:items.filter(i=>!i.watched).length, high:items.filter(i=>i.priority==='high'&&!i.watched).length, medium:items.filter(i=>i.priority==='medium'&&!i.watched).length, low:items.filter(i=>i.priority==='low'&&!i.watched).length, expired:items.filter(i=>expired(i)&&!i.watched).length, done:items.filter(i=>i.watched).length }; }
 
-function setTab(t){ tab=t; renderTabs(); renderGrid(); }
+function setTab(t){ tab=t; renderTabs(); renderCategories(); renderGrid(); }
 function setNav(id){ document.querySelectorAll('.nbtn').forEach(b=>b.classList.remove('active')); const el=document.getElementById(id); if(el)el.classList.add('active'); }
 
 function renderSubtitle(){ const c=counts(); document.getElementById('subtitle').textContent=c.all+' por ver · '+c.done+' vistos'; }
@@ -539,7 +566,7 @@ function renderGrid(){
   const q=(document.getElementById('search-input').value||'').toLowerCase();
   const f=items.filter(i=>{
     const mt=tab==='all'?!i.watched:tab==='expired'?expired(i)&&!i.watched:tab==='done'?i.watched:i.priority===tab&&!i.watched;
-    return mt&&(!q||i.title.toLowerCase().includes(q)||i.platform.includes(q));
+    return mt&&(!categoryFilter||normalizeCategory(i.category)===categoryFilter)&&(!q||i.title.toLowerCase().includes(q)||i.platform.includes(q)||normalizeCategory(i.category).toLowerCase().includes(q)||(i.notes||'').toLowerCase().includes(q));
   });
   const g=document.getElementById('grid'); g.innerHTML='';
   if(!f.length){
@@ -562,6 +589,8 @@ function renderGrid(){
           <span class="card-plat-lbl" style="color:${pm.color}">${pm.label}</span>
         </div>
         <div class="card-title">${esc(item.title)}</div>
+        ${item.category?`<div class="card-category">📁 ${esc(item.category)}</div>`:''}
+        ${reminderDue(item)?'<div class="card-category reminder-due">🔔 Recordatorio pendiente</div>':''}
         <div class="card-footer">
           <span class="card-days ${ex?'ex':''}">${dl(item)}</span>
           <div class="card-acts">
@@ -575,9 +604,9 @@ function renderGrid(){
   renderSubtitle();
 }
 
-function toggleWatch(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de cambiar videos');return;}items=items.map(i=>i.id===id?{...i,watched:!i.watched}:i);save();renderTabs();renderGrid();}
-function deleteItem(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de eliminar');return;}items=items.filter(i=>i.id!==id);save();renderTabs();renderGrid();showToast('🗑 Eliminado');}
-function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escribir: error en datos guardados');return false;}if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}items=[item,...items];const ok=save();renderTabs();renderGrid();if(ok)showToast('✅ Video guardado');return ok;}
+function toggleWatch(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de cambiar videos');return;}items=items.map(i=>i.id===id?{...i,watched:!i.watched}:i);save();renderTabs();renderCategories();renderGrid();}
+function deleteItem(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de eliminar');return;}items=items.filter(i=>i.id!==id);save();renderTabs();renderCategories();renderGrid();showToast('🗑 Eliminado');}
+function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escribir: error en datos guardados');return false;}if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}items=[item,...items];const ok=save();renderTabs();renderCategories();renderGrid();if(ok)showToast('✅ Video guardado');return ok;}
 
 let tt; function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2500); }
 
@@ -627,6 +656,12 @@ function renderShare(){
         </div>
         <label class="field-lbl">Título</label>
         <input class="txt-input" id="tf" type="text" value="${esc(et(shareUrl))}"/>
+        <label class="field-lbl" for="cf">Categoría (opcional)</label>
+        <input class="txt-input" id="cf" type="text" list="category-suggestions" maxlength="40" placeholder="Ej. Recetas, Negocios, Viajes"/>
+        <datalist id="category-suggestions">${categoryOptions()}</datalist>
+        <label class="field-lbl" for="rf">Recordatorio (opcional)</label>
+        <input class="txt-input" id="rf" type="datetime-local"/>
+        <p class="field-hint">Se mostrará dentro de ReWatch cuando llegue la fecha. Las notificaciones del teléfono se habilitarán en la versión móvil.</p>
         <label class="field-lbl">¿Qué tan importante es?</label>
         <div style="margin-top:10px" id="pl"></div>
         <div class="btn-row">
@@ -650,7 +685,68 @@ function renderShare(){
 
 function onUI(v){shareUrl=v;const btn=document.querySelector('.sheet .btn-pri');if(btn)btn.disabled=!safeUrl(v);const wrap=document.getElementById('uw');if(wrap)wrap.style.borderColor=safeUrl(v)?(PM[dp(v)]||PM.other).color:'';}
 function clearU(){ shareUrl=''; renderShare(); setTimeout(()=>{ const f=document.getElementById('uf'); if(f)f.focus();},10); }
-function saveModal(){if(!sharePri||!safeUrl(shareUrl)){showToast('Introduce un enlace válido');return;}const t=document.getElementById('tf');if(addItem(mkItem(shareUrl,sharePri,t?t.value.trim():'')))rmModal();}
+function saveModal(){
+  if(!sharePri||!safeUrl(shareUrl)){showToast('Introduce un enlace válido');return;}
+  try{
+    const t=document.getElementById('tf');
+    const item=mkItem(shareUrl,sharePri,t?t.value.trim():'');
+    item.category=normalizeCategory(document.getElementById('cf').value);
+    item.reminderAt=reminderFromInput(document.getElementById('rf').value);
+    if(addItem(item))rmModal();
+  }catch(error){showToast('⚠️ Revisa la fecha del recordatorio');}
+}
+
+function updateItem(id,values){
+  if(storageReadFailed)return false;
+  const i=items.findIndex(x=>x.id===id);
+  if(i<0||!PR[values.priority])return false;
+  const next={...items[i],title:String(values.title||'').trim()||et(items[i].url),
+    priority:values.priority,category:normalizeCategory(values.category),notes:String(values.notes||'').slice(0,2000),
+    reminderAt:values.reminderAt===null?null:reminderFromInput(values.reminderAt)};
+  if(next.priority!==items[i].priority){
+    // Keep an already chosen deadline; priority changes should not silently reset it.
+    next.expiresAt=items[i].expiresAt;
+  }
+  items[i]=next;
+  const ok=save();renderTabs();renderCategories();renderGrid();return ok;
+}
+function openEdit(id){
+  const item=items.find(i=>i.id===id);if(!item)return;
+  rmModal();
+  const ov=document.createElement('div');ov.className='overlay';ov.onclick=e=>{if(e.target===ov)rmModal();};
+  const sh=document.createElement('div');sh.className='sheet';
+  sh.innerHTML=`<div class="sh-handle"><div></div></div><div class="sh-body">
+    <h2>Editar video ✏️</h2><p class="sub">Modifica su organización y recordatorio.</p>
+    <label class="field-lbl" for="edit-title">Título</label>
+    <input id="edit-title" class="txt-input" maxlength="200" value="${esc(item.title)}"/>
+    <label class="field-lbl" for="edit-priority">Prioridad</label>
+    <select id="edit-priority" class="txt-input">
+    ${Object.entries(PR).map(([key,p])=>`<option value="${key}" ${item.priority===key?'selected':''}>${p.emoji} ${p.label}</option>`).join('')}
+    </select>
+    <label class="field-lbl" for="edit-category">Categoría</label>
+    <input id="edit-category" class="txt-input" maxlength="40" list="edit-category-list" value="${esc(item.category||'')}" placeholder="Ej. Negocios"/>
+    <datalist id="edit-category-list">${categoryOptions(item.category)}</datalist>
+    <label class="field-lbl" for="edit-reminder">Recordatorio</label>
+    <input id="edit-reminder" class="txt-input" type="datetime-local" value="${esc(localDateInput(item.reminderAt))}"/>
+    <p class="field-hint">Aviso visual dentro de ReWatch. Aún no genera notificaciones del sistema.</p>
+    <label class="field-lbl" for="edit-notes">Notas (opcional)</label>
+    <textarea id="edit-notes" class="txt-input" maxlength="2000">${esc(item.notes||'')}</textarea>
+    <div class="btn-row">
+      <button class="btn-back" onclick="rmModal()">Cancelar</button>
+      <button class="btn-pri" id="edit-save">Guardar cambios</button>
+    </div>
+  </div>`;
+  ov.appendChild(sh);document.body.appendChild(ov);
+  document.getElementById('edit-save').onclick=()=>{
+    try{
+      const values={title:document.getElementById('edit-title').value,priority:document.getElementById('edit-priority').value,
+        category:document.getElementById('edit-category').value,notes:document.getElementById('edit-notes').value,
+        reminderAt:document.getElementById('edit-reminder').value||null};
+      if(updateItem(id,values)){rmModal();showToast('✅ Video actualizado');}
+      else showToast('⚠️ No se pudieron guardar los cambios');
+    }catch{showToast('⚠️ Fecha inválida');}
+  };
+}
 
 function openDetail(id){
   const item=items.find(i=>i.id===id); if(!item)return;
@@ -670,7 +766,11 @@ function openDetail(id){
       </div>
       <h3 style="font-size:17px;font-weight:900;line-height:1.3;margin-bottom:6px;color:var(--text)">${esc(item.title)}</h3>
       <p style="font-size:11px;color:#bbb;word-break:break-all;margin-bottom:4px">${esc(item.url)}</p>
-      <p style="font-size:12px;font-weight:700;color:${ex?'#e74c3c':'#aaa'};margin-bottom:0">${ex?'⏰ Vencido':'⏳ '+dl(item)}</p>
+      <p style="font-size:12px;font-weight:700;color:${ex?'#e74c3c':'#aaa'};margin-bottom:8px">${ex?'⏰ Vencido':'⏳ '+dl(item)}</p>
+      ${item.category?`<p class="card-category">📁 ${esc(item.category)}</p>`:''}
+      ${item.reminderAt?`<p style="font-size:12px;margin-bottom:8px" class="${reminderDue(item)?'reminder-due':''}">${esc(reminderLabel(item))}</p>`:''}
+      ${item.notes?`<p style="font-size:12px;color:#777;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px">${esc(item.notes)}</p>`:''}
+      <button class="btn-back" style="width:100%;margin-top:4px" id="edit-from-detail">✏️ Editar video</button>
       <div class="det-actions">
         <a href="${esc(safeUrl(item.url)||"#")}" target="_blank" rel="noopener noreferrer" class="btn-open">Abrir video ↗</a>
         <button class="btn-wt" style="background:${item.watched?'#f5f5f5':'#e8f5e9'};color:${item.watched?'#bbb':'#2e7d32'}" onclick="toggleWatch(${item.id});rmModal()">${item.watched?'↩ No visto':'✓ Marcar visto'}</button>
@@ -679,6 +779,7 @@ function openDetail(id){
     </div>
   </div>`;
   document.body.appendChild(ov);
+  document.getElementById('edit-from-detail').onclick=()=>openEdit(id);
 }
 
 function checkInstall(){
@@ -695,8 +796,11 @@ function init(){
   load();
   renderPlatformStrip();
   renderTabs();
+  renderCategories();
   renderGrid();
   checkInstall();
+  const due=items.filter(i=>reminderDue(i)).length;
+  if(due)setTimeout(()=>showToast('🔔 Tienes '+due+' recordatorio(s) pendientes'),500);
   const p=new URLSearchParams(window.location.search);
   const su=p.get('url')||p.get('text');
   if(su){ history.replaceState({},'',location.pathname); setTimeout(()=>openShare(su),300); }
