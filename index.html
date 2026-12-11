@@ -690,7 +690,7 @@ function renderGrid(){
 
 function toggleWatch(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de cambiar videos');return;}items=items.map(i=>i.id===id?{...i,watched:!i.watched}:i);save();renderTabs();renderCategories();renderGrid();}
 function deleteItem(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de eliminar');return;}items=items.filter(i=>i.id!==id);save();renderTabs();renderCategories();renderGrid();showToast('🗑 Eliminado');}
-function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escribir: error en datos guardados');return false;}if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}items=[item,...items];const ok=save();renderTabs();renderCategories();renderGrid();if(ok)showToast('✅ Video guardado');return ok;}
+function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escribir: error en datos guardados');return false;}if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}const previous=items;items=[item,...items];const ok=save();if(!ok){items=previous;return false;}renderTabs();renderCategories();renderGrid();showToast('✅ Video guardado');return true;}
 
 let tt; function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2500); }
 
