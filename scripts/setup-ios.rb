@@ -69,6 +69,7 @@ unless project.targets.any? { |t| t.name == 'ShareExtension' }
   ext.product_reference.path = 'ShareExtension.appex'
 
   target_group = project.main_group.find_subpath('ShareExtension', true)
+  target_group.path = 'ShareExtension'
   %w[ShareViewController.swift].each do |name|
     reference = target_group.new_file(name)
     ext.source_build_phase.add_file_reference(reference)
