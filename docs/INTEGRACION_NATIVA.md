@@ -1,5 +1,16 @@
 # ReWatch — Receptor nativo de enlaces (avance de implementación)
 
+## Primera compilación Android verificada
+
+El **11 de diciembre de 2026** se compiló el primer APK Android Debug con éxito en GitHub Actions.
+
+- Ejecución: https://github.com/eduardoherran01-star/rewatch/actions/runs/48714638275
+- Artefacto: `rewatch-android-debug`, ZIP descargable desde la sección **Artifacts** de la ejecución.
+- Se instalaron dependencias, Android SDK 37.0, se generó el proyecto Capacitor, se integró el receptor `ACTION_SEND`, se ejecutó Gradle `assembleDebug` y se publicó el artefacto.
+- Las pruebas web de Node.js también pasaron durante la ejecución.
+- El APK es para **pruebas**, no está firmado para publicación comercial ni validado en un teléfono físico. No se ha verificado todavía el menú compartir de las distintas redes sociales.
+- El artefacto expira automáticamente el 25 de diciembre de 2026; se puede generar otro con el flujo `.github/workflows/android-debug.yml`.
+
 ## Resumen
 
 Se agregó código fuente real para dos componentes nativos **aún no compilados en dispositivos**:
@@ -52,7 +63,7 @@ No se garantiza la aparición de la extensión en el panel de compartir de todas
 
 ## Qué NO está terminado
 
-- Estos archivos Swift/Java son fuentes y plantillas de integración; no hay aún artefactos `.ipa` o `.apk` ni una compilación validada en Xcode/Android Studio.
+- Android ya cuenta con un APK Debug generado por CI, pero no se ha validado la ejecución en un dispositivo físico. iOS sigue sin compilarse ni firmarse.
 - El target Share Extension iOS debe crearse/configurarse en Xcode. No hay un proyecto iOS ya firmado.
 - Falta configurar y probar notificaciones de sistema con app cerrada, base de datos y sincronización.
 - La PWA Android de `manifest.webmanifest` es un flujo distinto de la app Android nativa.
