@@ -11,5 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - run: npm test
+      - run: npm run build:web
+      - run: node -e "const fs=require('fs');for(const path of ['www/index.html','www/manifest.webmanifest','www/sw.js','www/icons/rewatch.svg'])if(!fs.existsSync(path))throw new Error(path+' missing')"
