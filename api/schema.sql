@@ -20,3 +20,16 @@ CREATE TABLE IF NOT EXISTS pilot_global_usage (
   month TEXT PRIMARY KEY NOT NULL,
   used INTEGER NOT NULL DEFAULT 0 CHECK(used >= 0)
 );
+
+-- Nonrefundable attempt counters: a failed provider response may still incur API cost.
+-- These are independent of successful-summary credits, which can be refunded.
+CREATE TABLE IF NOT EXISTS pilot_attempts (
+  token_hash TEXT NOT NULL,
+  day TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),
+  PRIMARY KEY (token_hash, day)
+);
+CREATE TABLE IF NOT EXISTS pilot_global_attempts (
+  day TEXT PRIMARY KEY NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0)
+);
