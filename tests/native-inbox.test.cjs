@@ -73,3 +73,105 @@ test('Android installer adds ACTION_SEND once without replacing customized code'
     assert.ok(fs.existsSync(path.join(java,'ShareQueue.java')));
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+
+function nativeHarness(entries=[],opts={}){
+  const source=fs.readFileSync(path.join(root,'scripts/native-inbox.js'),'utf8');
+  const pending=entries.map(entry=>({...entry}));
+  const opened=[],toasts=[],ackCalls=[];
+  let visible=opts.visible!==false;
+  let modal=!!opts.modal;
+  let failAcknowledgement=false;
+  const plugin={
+    async getPending(){return {share:pending[0]||null}},
+    async ack({id}){
+      ackCalls.push(id);
+      if(failAcknowledgement)throw Error('Simulated native storage failure');
+      if(pending[0]?.id!==id)throw Error('Out of order acknowledgement');
+      pending.shift();
+    }
+  };
+  const window={
+    Capacitor:{registerPlugin(name){assert.equal(name,'ReWatchInbox');return plugin}},
+    sharedUrl(text){
+      const found=String(text||'').match(/https?:\/\/[^\s<>"']+/);
+      return found?found[0].replace(/[),.;!?]+$/,''):null;
+    },
+    alreadySaved(url){return (opts.saved||[]).includes(url)},
+    showToast(text){toasts.push(text)},
+    openShare(url,title){opened.push({url,title})},
+    addEventListener(){}
+  };
+  const document={
+    get hidden(){return !visible},
+    addEventListener(){},
+    querySelector(selector){assert.equal(selector,'.overlay');return modal?{}:null}
+  };
+  vm.runInNewContext(source,{window,document,console:{warn(){}},setInterval(){}});
+  return {pending,opened,toasts,ackCalls,inbox:window.ReWatchNativeInbox,
+    tick:()=>new Promise(resolve=>setImmediate(resolve)),
+    setVisible(v){visible=v},setModal(v){modal=v},setAckFailure(v){failAcknowledgement=v}};
+}
+
+test('iOS shared link stays pending until saved, then acknowledges it',async()=>{
+  const h=nativeHarness([{id:'one',text:'Mira este video: https://www.instagram.com/reel/abc',title:'Mi reel'}]);
+  await h.tick();
+  assert.deepEqual(h.opened,[{url:'https://www.instagram.com/reel/abc',title:'Mi reel'}]);
+  assert.equal(h.pending.length,1);
+  await h.inbox.saved();
+  assert.equal(h.pending.length,0);
+  assert.deepEqual(h.ackCalls,['one']);
+});
+
+test('previously saved link is acknowledged without showing duplicate modal',async()=>{
+  const url='https://youtu.be/abc';
+  const h=nativeHarness([{id:'duplicate',text:url,title:''}],{saved:[url]});
+  await h.tick();
+  assert.equal(h.opened.length,0);
+  assert.equal(h.pending.length,0);
+  assert.deepEqual(h.ackCalls,['duplicate']);
+  assert.equal(h.toasts.length,1);
+});
+
+test('cancel retains native share and does not reopen the modal in the same session',async()=>{
+  const h=nativeHarness([{id:'cancel',text:'https://vm.tiktok.com/abc',title:'TikTok'}]);
+  await h.tick();
+  assert.equal(h.opened.length,1);
+  h.inbox.dismissed();
+  await h.inbox.poll();
+  assert.equal(h.opened.length,1);
+  assert.equal(h.pending.length,1);
+  assert.deepEqual(h.ackCalls,[]);
+});
+
+test('sharing stays queued when app is backgrounded or another modal is open',async()=>{
+  const h=nativeHarness([{id:'wait',text:'https://youtu.be/later',title:'Pendiente'}],{visible:false});
+  await h.tick();
+  assert.equal(h.opened.length,0);
+  h.setVisible(true);
+  h.setModal(true);
+  await h.inbox.poll();
+  assert.equal(h.opened.length,0);
+  h.setModal(false);
+  await h.inbox.poll();
+  assert.equal(h.opened.length,1);
+});
+
+test('failed native acknowledgement never silently drops the shared link',async()=>{
+  const h=nativeHarness([{id:'retry',text:'https://youtu.be/retry',title:'Nuevo'}]);
+  await h.tick();
+  h.setAckFailure(true);
+  await h.inbox.saved();
+  assert.equal(h.pending.length,1);
+  h.setAckFailure(false);
+  await h.inbox.saved();
+  assert.equal(h.pending.length,0);
+  assert.deepEqual(h.ackCalls,['retry','retry']);
+});
+
+test('non-web content is not opened as a saved video',async()=>{
+  const h=nativeHarness([{id:'unsafe',text:'javascript:alert(1)',title:'X'}]);
+  await h.tick();
+  assert.equal(h.opened.length,0);
+  assert.equal(h.pending.length,1);
+  assert.deepEqual(h.ackCalls,[]);
+});
