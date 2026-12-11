@@ -86,6 +86,28 @@ ReWatch hoy ofrece guardar enlaces, prioridad, categorías, notas, recordatorios
 
 Indicadores a medir **solo con consentimiento y una política apropiada**: activación, uso del resumen, coste unitario, tasa de errores/falta de transcripción, pago y cancelación. No se han instrumentado todavía.
 
+## 6A. Competencia comprobada y diferenciación
+
+Verificación pública en diciembre de 2026: ya existen soluciones que combinan guardar videos de redes sociales y resúmenes con IA. No presentar ese conjunto de funciones como una invención exclusiva de ReWatch.
+
+| Competidor | Propuesta documentada | Aprendizaje para ReWatch |
+|---|---|---|
+| Recl | Guarda enlaces de varias apps, resúmenes, preguntas a biblioteca, recordatorios de repaso y etiquetado | No basta con "guardar + resumir"; enfatizar resultados específicos y español |
+| RecapIt | Share sheet de Instagram/TikTok/YouTube; transcripción/resumen; extrae lugares, recetas, productos y rutinas | El diferenciador podría ser ficha de acción por tipo de video y calidad verificable |
+| SavedThat | Biblioteca transversal de videos + búsqueda + resúmenes y transcripciones | Validar el precio y retención antes de competir solo por una lista de funcionalidades |
+| ReelBook | Enlaces, títulos y etiquetas, resúmenes donde la fuente lo permita | Informar al usuario cuándo faltan transcripciones; no alucinar |
+
+Propuesta de diferenciación a validar: **de video guardado a proyecto ejecutable**, con módulos específicos:
+- **Recetas** → ingredientes, cantidades confirmadas, lista de compra y pasos; señalar lo que no dice la fuente.
+- **Viajes** → lugares identificados, lista de puntos y checklist del viaje (no inventar horarios ni direcciones).
+- **Compras** → modelo, ventajas, límites y preguntas para investigar, separando hechos de opiniones.
+- **Aprendizaje** → fichas de repaso y preguntas con fuente.
+- **Trabajo/creadores** → guión, tareas accionables, carpeta de ideas y fecha para retomar.
+
+Esta especialización puede elevar disposición a pagar, pero debe probarse mediante entrevistas y análisis de uso real.
+
+Referencias: https://www.recl.app/ ; https://apps.apple.com/mx/app/recapit-ai-video-summarizer/id6757269239 ; https://play.google.com/store/apps/details?id=app.savedthat ; https://play.google.com/store/apps/details?id=com.credantic.reelbook
+
 ## 7. Orden de construcción propuesto
 
 1. Proteger repositorio/despliegue sin romper GitHub Pages; auditoría de secretos, historial y licencias.
