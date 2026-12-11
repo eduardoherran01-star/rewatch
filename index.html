@@ -544,7 +544,7 @@ function renderGrid(){
   const g=document.getElementById('grid'); g.innerHTML='';
   if(!f.length){
     const em={expired:'🎉',done:'📭',all:'✨'}; const mm={expired:'¡Sin vencidos!',done:'Nada visto aún',all:'Sin videos aquí'}; const sm={expired:'Estás al día',done:'Márcalos vistos desde las cards',all:'Pulsa + para guardar tu primer video'};
-    g.innerHTML=`<div class="empty"><span class="ee">${em[tab]||'✨'}</span><h3>${mm[tab]||'Sin videos aquí'}</h3><p>${sm[tab]||''}</p></div>`; return;
+    g.innerHTML=`<div class="empty"><span class="ee">${em[tab]||'✨'}</span><h3>${mm[tab]||'Sin videos aquí'}</h3><p>${sm[tab]||''}</p></div>`; renderSubtitle(); return;
   }
   f.forEach((item,i)=>{
     const pm=PM[item.platform]||PM.other, pr=PR[item.priority], ex=expired(item);
