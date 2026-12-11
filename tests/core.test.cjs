@@ -41,3 +41,15 @@ test('duplicate check ignores fragments and sees existing saved links',()=>{
   assert.equal(sandbox.alreadySaved('https://youtu.be/abc#t=22'),true);
   assert.equal(sandbox.alreadySaved('https://youtu.be/other'),false);
 });
+
+test('legacy saved item passes schema checks unchanged',()=>{
+  const old=sandbox.mkItem('https://www.instagram.com/reel/a','medium','Mi video');
+  assert.equal(sandbox.validItem(old),true);
+  assert.equal(sandbox.validItem({...old, url:'javascript:alert(1)'}),false);
+  assert.equal(sandbox.validItem({...old, title:{toString(){return 'unsafe'}}}),false);
+});
+test('first-time users start with no invented videos',()=>{
+  vm.runInContext("items=[];storageReadFailed=false;load()",sandbox);
+  assert.equal(vm.runInContext("items.length",sandbox),0);
+  assert.equal(vm.runInContext("storageReadFailed",sandbox),false);
+});
