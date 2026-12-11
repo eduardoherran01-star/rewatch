@@ -1,0 +1,142 @@
+name: ReWatch iOS — TestFlight (manual, signed)
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type UPLOAD to authorize this signed build and TestFlight upload"
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  testflight:
+    if: github.ref == 'refs/heads/development' && inputs.confirmation == 'UPLOAD'
+    runs-on: xcode-27
+    timeout-minutes: 50
+    environment: testflight
+    env:
+      IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+      APPSTORE_KEY_ID: ${{ vars.ASC_API_KEY_ID }}
+      APPSTORE_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+      IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+      IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+      IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
+      IOS_SHARE_PROFILE_BASE64: ${{ secrets.IOS_SHARE_PROFILE_BASE64 }}
+      ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail closed unless Apple Developer signing credentials are configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variable in IOS_TEAM_ID APPSTORE_KEY_ID APPSTORE_ISSUER_ID IOS_DISTRIBUTION_P12_BASE64 IOS_DISTRIBUTION_P12_PASSWORD IOS_APPSTORE_PROFILE_BASE64 IOS_SHARE_PROFILE_BASE64 ASC_API_KEY_P8_BASE64; do
+            if [[ -z "${!variable:-}" ]]; then
+              echo "::error::Missing required TestFlight secret or variable: $variable"
+              exit 1
+            fi
+          done
+          [[ "$IOS_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || exit 1
+          [[ "$APPSTORE_KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || exit 1
+          [[ "$APPSTORE_ISSUER_ID" =~ ^[a-fA-F0-9-]{36}$ ]] || exit 1
+          echo "Required signing configuration is present."
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run project tests and prepare web assets
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+          npm run build:web
+      - name: Create fresh Capacitor iOS project
+        run: |
+          npx cap add ios --packagemanager SPM
+          npx cap sync ios
+          gem install xcodeproj --no-document
+          ruby scripts/setup-ios.rb
+          swift test
+      - name: Install Apple Distribution certificate and both App Store profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rewatch-sign" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/.appstoreconnect/private_keys"
+          chmod 700 "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$IOS_DISTRIBUTION_P12_BASE64" | base64 -D > "$RUNNER_TEMP/rewatch-sign/distribution.p12"
+          printf '%s' "$IOS_APPSTORE_PROFILE_BASE64" | base64 -D > "$RUNNER_TEMP/rewatch-sign/app.mobileprovision"
+          printf '%s' "$IOS_SHARE_PROFILE_BASE64" | base64 -D > "$RUNNER_TEMP/rewatch-sign/share.mobileprovision"
+          printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 -D > "$HOME/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8"
+          KEYCHAIN_PATH="$RUNNER_TEMP/rewatch-sign/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$RUNNER_TEMP/rewatch-sign/distribution.p12" -k "$KEYCHAIN_PATH" -P "$IOS_DISTRIBUTION_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+          security find-identity -p codesigning -v "$KEYCHAIN_PATH"
+          for target in app share; do
+            PROFILE="$RUNNER_TEMP/rewatch-sign/$target.mobileprovision"
+            PLIST="$RUNNER_TEMP/rewatch-sign/$target.plist"
+            security cms -D -i "$PROFILE" > "$PLIST"
+            NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PLIST")"
+            UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PLIST")"
+            BUNDLE="com.rewatch.app"
+            if [[ "$target" == "share" ]]; then BUNDLE="com.rewatch.app.share"; fi
+            IDENTIFIER="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PLIST")"
+            GROUP="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups:0' "$PLIST")"
+            if [[ "$IDENTIFIER" != "$IOS_TEAM_ID.$BUNDLE" || "$GROUP" != 'group.com.rewatch.app' ]]; then
+              echo "::error::$target provisioning profile does not match bundle ID, team or App Group"
+              exit 1
+            fi
+            cp "$PROFILE" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+            if [[ "$target" == "app" ]]; then
+              echo "IOS_APP_PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
+            else
+              echo "IOS_SHARE_PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
+            fi
+          done
+          rm -f "$RUNNER_TEMP/rewatch-sign/distribution.p12"
+      - name: Configure release signing for both targets
+        run: ruby scripts/prepare-ios-signing.rb
+      - name: Archive signed iOS app
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/ReWatch.xcarchive" \
+            archive
+      - name: Export signed IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby -rplist -e '
+            options = {
+              "method" => "app-store-connect",
+              "destination" => "export",
+              "signingStyle" => "manual",
+              "teamID" => ENV.fetch("IOS_TEAM_ID"),
+              "provisioningProfiles" => {
+                "com.rewatch.app" => ENV.fetch("IOS_APP_PROFILE_NAME"),
+                "com.rewatch.app.share" => ENV.fetch("IOS_SHARE_PROFILE_NAME")
+              }
+            }
+            File.write(ARGV[0], options.to_plist)
+          ' "$RUNNER_TEMP/rewatch-export.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/ReWatch.xcarchive" \
+            -exportPath "$RUNNER_TEMP/rewatch-ipa" \
+            -exportOptionsPlist "$RUNNER_TEMP/rewatch-export.plist"
+          find "$RUNNER_TEMP/rewatch-ipa" -name '*.ipa' -maxdepth 1 | grep -q '.ipa'
+      - name: Upload to App Store Connect for TestFlight
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPA="$(find "$RUNNER_TEMP/rewatch-ipa" -maxdepth 1 -name '*.ipa' -print -quit)"
+          test -f "$IPA"
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$APPSTORE_KEY_ID" --apiIssuer "$APPSTORE_ISSUER_ID"
+      - name: Delete ephemeral credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/rewatch-sign" "$HOME/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8"
+          security delete-keychain "$RUNNER_TEMP/rewatch-sign/build.keychain-db" 2>/dev/null || true
