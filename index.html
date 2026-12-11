@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="ReWatch"/>
 <meta name="theme-color" content="#ffffff"/>
 <title>ReWatch</title>
+<link rel="manifest" href="./manifest.webmanifest"/>
+<meta name="description" content="Organiza videos de redes sociales por prioridad, categoría y recordatorios."/>
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23405DE6'/><text y='.9em' font-size='64' x='16'>▶️</text></svg>"/>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap');
@@ -460,9 +462,20 @@ const PR = {
   low:   { label:'Baja',  emoji:'🟢', desc:'Cuando pueda', days:30, g:'linear-gradient(135deg,#26de81,#20bf6b)' },
 };
 
-let items=[], tab='all', categoryFilter='', shareStep=0, shareUrl='', sharePri=null;
+let items=[], tab='all', categoryFilter='', shareStep=0, shareUrl='', sharePri=null, shareTitle='';
 
 function safeUrl(raw){try{const u=new URL(String(raw||'').trim());return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
+function sharedUrl(raw){
+  const input=String(raw||'').trim();
+  if(safeUrl(input))return safeUrl(input);
+  // Share menus often send a caption followed by the URL.
+  const urls=input.match(/https?:\/\/[^\s<>"']+/gi)||[];
+  for(const candidate of urls){
+    const clean=candidate.replace(/[),.;!?\]}]+$/g,'');
+    if(safeUrl(clean))return safeUrl(clean);
+  }
+  return null;
+}
 function hostMatches(host,domain){return host===domain||host.endsWith('.'+domain);}
 function dp(raw=''){const v=safeUrl(raw);if(!v)return'other';const h=new URL(v).hostname.toLowerCase();if(hostMatches(h,'instagram.com'))return'instagram';if(hostMatches(h,'tiktok.com'))return'tiktok';if(hostMatches(h,'facebook.com')||hostMatches(h,'fb.watch'))return'facebook';if(hostMatches(h,'youtube.com')||hostMatches(h,'youtu.be'))return'youtube';if(hostMatches(h,'twitter.com')||hostMatches(h,'x.com'))return'twitter';return'other';}
 function esc(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
@@ -620,8 +633,8 @@ let tt; function showToast(m){ const t=document.getElementById('toast'); t.textC
 
 function rmModal(){ document.querySelectorAll('.overlay').forEach(o=>o.remove()); }
 
-function openShare(url=''){
-  shareStep=0; shareUrl=url; sharePri=null; renderShare();
+function openShare(url='',title=''){
+  shareStep=0; shareUrl=sharedUrl(url)||url;shareTitle=String(title||'').trim().slice(0,200);sharePri=null;renderShare();
 }
 
 function renderShare(){
@@ -663,7 +676,7 @@ function renderShare(){
           </div>
         </div>
         <label class="field-lbl">Título</label>
-        <input class="txt-input" id="tf" type="text" value="${esc(et(shareUrl))}"/>
+        <input class="txt-input" id="tf" type="text" value="${esc(shareTitle||et(shareUrl))}"/>
         <label class="field-lbl" for="cf">Categoría (opcional)</label>
         <input class="txt-input" id="cf" type="text" list="category-suggestions" maxlength="40" placeholder="Ej. Recetas, Negocios, Viajes"/>
         <datalist id="category-suggestions">${categoryOptions()}</datalist>
@@ -811,8 +824,12 @@ function init(){
   // Foreground reminder checks; actual OS-level push/local alerts require native mobile development.
   setInterval(checkReminders,30000);
   const p=new URLSearchParams(window.location.search);
-  const su=p.get('url')||p.get('text');
-  if(su){ history.replaceState({},'',location.pathname); setTimeout(()=>openShare(su),300); }
+  const su=sharedUrl(p.get('url'))||sharedUrl(p.get('text'));
+  if(su){
+    const sharedTitle=p.get('title')||'';
+    history.replaceState({},'',location.pathname);
+    setTimeout(()=>openShare(su,sharedTitle),300);
+  }
 }
 init();
 </script>
