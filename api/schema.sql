@@ -14,3 +14,9 @@ CREATE TABLE IF NOT EXISTS pilot_usage (
   FOREIGN KEY (token_hash) REFERENCES pilot_accounts(token_hash)
 );
 CREATE INDEX IF NOT EXISTS idx_pilot_active ON pilot_accounts(active);
+
+-- Overall request limit for an invite-only pilot, separate from per-invite quotas.
+CREATE TABLE IF NOT EXISTS pilot_global_usage (
+  month TEXT PRIMARY KEY NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0 CHECK(used >= 0)
+);
