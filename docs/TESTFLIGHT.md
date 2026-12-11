@@ -35,7 +35,11 @@ En el repositorio, abrir **Settings → Environments → testflight**, y configu
 | Secreto | `IOS_SHARE_PROFILE_BASE64` | Perfil App Store de `com.rewatch.app.share` en Base64 |
 | Secreto | `ASC_API_KEY_P8_BASE64` | Clave `.p8` de App Store Connect en Base64 |
 
-En macOS, `base64 < archivo -o archivo.txt` produce una copia en texto para el campo secreto. **No subir esos archivos al repositorio**. Revisa las opciones del comando `base64` en tu sistema; los archivos secretos deben conservarse fuera de Git. El flujo vuelve a verificar que los perfiles pertenecen al Team y bundle IDs correctos y tienen el grupo `group.com.rewatch.app`.
+En macOS, `base64 -i archivo -o archivo.txt` puede utilizarse para producir una copia en texto para el campo secreto. **No subir esos archivos al repositorio**. Revisa las opciones del comando `base64` en tu sistema; los archivos secretos deben conservarse fuera de Git. El flujo vuelve a verificar que los perfiles pertenecen al Team y bundle IDs correctos y tienen el grupo `group.com.rewatch.app`.
+
+## Activación del workflow (requiere autorización para actualizar main)
+
+**Importante:** GitHub solo habilita el botón manual `Run workflow` cuando el archivo `.github/workflows/ios-testflight.yml` está presente en la rama predeterminada `main`. Por seguridad, este flujo está **preparado únicamente en `development` y aún no es ejecutable desde la interfaz**. Antes de la primera beta, el titular debe autorizar la incorporación del archivo a `main` (mediante PR/revisión). Eso no implica subir ninguna app ni contratar Apple Developer. Una vez disponible en `main`, sí podrá elegirse la rama `development` para la ejecución manual.
 
 ## Inicio manual de la primera beta (solo después de la preparación)
 
