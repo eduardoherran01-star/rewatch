@@ -40,6 +40,8 @@ jobs:
         run: touch www/.nojekyll
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Upload web assets
         uses: actions/upload-pages-artifact@v3
         with:
