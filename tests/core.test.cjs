@@ -37,7 +37,7 @@ test('video construction retains priority expiration and rejects dangerous URLs'
   assert.throws(()=>sandbox.mkItem('https://youtu.be/abc','unknown'));
 });
 test('duplicate check ignores fragments and sees existing saved links',()=>{
-  sandbox.items=[sandbox.mkItem('https://youtu.be/abc#t=12','low','Guardado')];
+  vm.runInContext("items=[mkItem('https://youtu.be/abc#t=12','low','Guardado')]",sandbox);
   assert.equal(sandbox.alreadySaved('https://youtu.be/abc#t=22'),true);
   assert.equal(sandbox.alreadySaved('https://youtu.be/other'),false);
 });
