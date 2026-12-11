@@ -34,21 +34,39 @@ async function digest(token) {
   return Array.from(new Uint8Array(hash), v => v.toString(16).padStart(2, '0')).join('');
 }
 
-async function reserveCredit(db, tokenHash, month) {
+async function reserveCredit(db, tokenHash, month, globalLimit) {
   const account = await db.prepare('SELECT monthly_limit FROM pilot_accounts WHERE token_hash=? AND active=1').bind(tokenHash).first();
-  if (!account) return { allowed: false, reason: 'unauthorized' };
-  if (!Number.isSafeInteger(account.monthly_limit) || account.monthly_limit < 1) return {allowed:false, reason:'limit'};
-  await db.prepare('INSERT OR IGNORE INTO pilot_usage (token_hash, month, used) VALUES (?, ?, 0)').bind(tokenHash, month).run();
-  const charge = await db.prepare('UPDATE pilot_usage SET used=used+1 WHERE token_hash=? AND month=? AND used<?')
-    .bind(tokenHash, month, account.monthly_limit).run();
-  if (charge.meta?.changes !== 1) return {allowed:false, reason:'limit'};
-  return {allowed:true};
+  if (!account) return { allowed:false, reason:'unauthorized' };
+  if (!Number.isSafeInteger(account.monthly_limit) || account.monthly_limit < 1) return { allowed:false, reason:'limit' };
+  if (!Number.isSafeInteger(globalLimit) || globalLimit < 1 || globalLimit > 10000) return { allowed:false, reason:'configuration' };
+  await db.prepare('INSERT OR IGNORE INTO pilot_global_usage (month, used) VALUES (?, 0)').bind(month).run();
+  const overall = await db.prepare('UPDATE pilot_global_usage SET used=used+1 WHERE month=? AND used<?')
+    .bind(month, globalLimit).run();
+  if (overall.meta?.changes !== 1) return { allowed:false, reason:'global_limit' };
+  try {
+    await db.prepare('INSERT OR IGNORE INTO pilot_usage (token_hash, month, used) VALUES (?, ?, 0)').bind(tokenHash, month).run();
+    const charge = await db.prepare('UPDATE pilot_usage SET used=used+1 WHERE token_hash=? AND month=? AND used<?')
+      .bind(tokenHash, month, account.monthly_limit).run();
+    if (charge.meta?.changes !== 1) {
+      await releaseGlobalCredit(db,month);
+      return { allowed:false, reason:'limit' };
+    }
+    return { allowed:true };
+  } catch(error) {
+    await releaseGlobalCredit(db,month);
+    throw error;
+  }
 }
 
+async function releaseGlobalCredit(db,month){
+  try { await db.prepare('UPDATE pilot_global_usage SET used=used-1 WHERE month=? AND used>0').bind(month).run(); }
+  catch { /* Fail closed if counter could not be restored */ }
+}
 async function releaseCredit(db, tokenHash, month) {
   try {
     await db.prepare('UPDATE pilot_usage SET used=used-1 WHERE token_hash=? AND month=? AND used>0').bind(tokenHash,month).run();
-  } catch { /* quota may remain consumed on rare DB failure: fail closed */ }
+  } catch { /* Fail closed if counter could not be restored */ }
+  await releaseGlobalCredit(db,month);
 }
 
 const SUMMARY_SCHEMA = {
@@ -155,9 +173,15 @@ export default {
     const hash=await digest(match[1]);
     const month=currentMonth();
     let reservation;
-    try { reservation=await reserveCredit(env.DB,hash,month); }
+    try { reservation=await reserveCredit(env.DB,hash,month,Number(env.PILOT_GLOBAL_MONTHLY_LIMIT || 200)); }
     catch { return json({error:'No se pudo verificar el cupo'},503,approved); }
-    if (!reservation.allowed) return json({error:reservation.reason==='unauthorized'?'Acceso no válido':'Límite mensual alcanzado'},reservation.reason==='unauthorized'?401:429,approved);
+    if (!reservation.allowed) {
+      const reason = reservation.reason;
+      return json({error:reason==='unauthorized' ? 'Acceso no válido' : reason==='configuration' ?
+        'Servicio de IA mal configurado' : reason==='global_limit' ?
+        'El piloto alcanzó su cupo mensual global' : 'Límite mensual alcanzado'},
+      reason==='unauthorized'?401:reason==='configuration'?503:429,approved);
+    }
     try {
       const summary=await generateSummary(source,env);
       return json({summary},200,approved);
