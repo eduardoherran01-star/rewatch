@@ -11,3 +11,18 @@ for(const entry of files){
   fs.copyFileSync(path.join(root,entry),target);
 }
 console.log('ReWatch: web assets built to www/');
+
+/* Invite-only AI lab is not part of ordinary published builds.
+ * The public API URL is safe to embed; never embed an OpenAI key or invite token. */
+const aiEndpoint=process.env.REWATCH_AI_ENDPOINT||'';
+if(aiEndpoint){
+  const parsed=new URL(aiEndpoint);
+  if(parsed.protocol!=='https:'||!parsed.hostname||parsed.username||parsed.password||
+      parsed.search||parsed.hash||parsed.pathname!=='/v1/ai/summaries'){
+    throw new Error('REWATCH_AI_ENDPOINT must be an HTTPS summary endpoint without credentials or query params');
+  }
+  let html=fs.readFileSync(path.join(root,'pilot','ai.html'),'utf8');
+  html=html.replace('__REWATCH_AI_ENDPOINT_JSON__',JSON.stringify(parsed.href).replace(/</g,'\\u003c'));
+  fs.writeFileSync(path.join(dest,'ai.html'),html);
+  console.log('ReWatch: invitation-only AI pilot page included.');
+}
