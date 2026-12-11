@@ -397,7 +397,7 @@ textarea.txt-input { min-height:65px;resize:vertical; }
         <span class="brand-mark" aria-hidden="true">▶</span>
         <div>
           <div class="eyebrow">Tu videoteca personal</div>
-          <div class="logo">ReWatch<span style="color:#f2a2d3;-webkit-text-fill-color:#f2a2d3">.</span></div>
+          <h1 class="logo">ReWatch<span style="color:#f2a2d3;-webkit-text-fill-color:#f2a2d3">.</span></h1>
           <div class="subtitle" id="subtitle">Cargando...</div>
         </div>
       </div>
@@ -621,7 +621,7 @@ function renderGrid(){
   const g=document.getElementById('grid'); g.innerHTML='';
   if(!f.length){
     const em={expired:'🎉',done:'📭',all:'✨'}; const mm={expired:'¡Sin vencidos!',done:'Nada visto aún',all:'Sin videos aquí'}; const sm={expired:'Estás al día',done:'Márcalos vistos desde las cards',all:'Pulsa + para guardar tu primer video'};
-    g.innerHTML=`<div class="empty"><span class="ee">${em[tab]||'✨'}</span><h3>${mm[tab]||'Sin videos aquí'}</h3><p>${sm[tab]||''}</p></div>`; renderSubtitle(); return;
+    g.innerHTML=`<div class="empty"><span class="ee">${em[tab]||'✨'}</span><h3>${mm[tab]||'Sin videos aquí'}</h3><p>${sm[tab]||''}</p><button class="btn-pri empty-cta" type="button" onclick="openShare()">+ Guardar un video</button></div>`; renderSubtitle(); return;
   }
   f.forEach((item,i)=>{
     const pm=PM[item.platform]||PM.other, pr=PR[item.priority], ex=expired(item);
@@ -808,7 +808,7 @@ function openDetail(id){
   const item=items.find(i=>i.id===id); if(!item)return;
   const pm=PM[item.platform]||PM.other, pr=PR[item.priority], ex=expired(item);
   rmModal();
-  const ov=document.createElement('div'); ov.className='overlay'; ov.onclick=e=>{if(e.target===ov)rmModal();};
+  const ov=document.createElement('div'); ov.className='overlay'; ov.dataset.platform=item.platform; ov.onclick=e=>{if(e.target===ov)rmModal();};
   ov.innerHTML=`<div class="sheet">
     <div class="sh-handle"><div></div></div>
     <div class="det-thumb" style="background:${pm.bg}">
