@@ -23,12 +23,13 @@ FileUtils.mkdir_p(extension_dir)
   'native/ios/App/ReWatchViewController.swift' => File.join(app_dir, 'ReWatchViewController.swift'),
   'native/ios/App/ReWatch.entitlements' => File.join(app_dir, 'ReWatch.entitlements'),
   'native/ios/ShareExtension/ShareViewController.swift' => File.join(extension_dir, 'ShareViewController.swift'),
-  'native/ios/Shared/ReWatchShareQueue.swift' => File.join(extension_dir, 'ReWatchShareQueue.swift'),
   'native/ios/ShareExtension/Info.plist' => File.join(extension_dir, 'Info.plist'),
   'native/ios/ShareExtension/ReWatchShare.entitlements' => File.join(extension_dir, 'ReWatchShare.entitlements')
 }.each do |source, destination|
   FileUtils.cp(File.join(root, source), destination)
 end
+# Copy the same shared Swift source to both targets. Hash keys must remain unique.
+FileUtils.cp(File.join(root, 'native/ios/Shared/ReWatchShareQueue.swift'), File.join(extension_dir, 'ReWatchShareQueue.swift'))
 
 # Capacitor 9's SwiftUI entry point creates the bridge in CapacitorView.swift.
 # Older scaffolds used Main.storyboard; support either location safely.
