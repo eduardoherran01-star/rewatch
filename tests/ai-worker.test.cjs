@@ -9,13 +9,21 @@ const source={sourceType:'user_transcript',sourceText:'La clase explica cómo or
 const apiPath='https://pilot.example.workers.dev/v1/ai/summaries';
 
 function dbMock(accountLimit=2,globalLimit=200){
-  const state={used:0,globalUsed:0,updates:0,accountLimit,globalLimit};
+  const state={used:0,globalUsed:0,dailyGlobal:0,dailyUser:0,updates:0,accountLimit,globalLimit};
   return {
     state,
     prepare(sql){return {
       bind(...args){return {
         async first(){return sql.includes('SELECT monthly_limit') ? {monthly_limit:accountLimit}:null},
         async run(){
+          if(sql.startsWith('UPDATE pilot_global_attempts SET attempts=attempts+1')){
+            if(state.dailyGlobal>=args[1])return {meta:{changes:0}};
+            state.dailyGlobal++;return {meta:{changes:1}};
+          }
+          if(sql.startsWith('UPDATE pilot_attempts SET attempts=attempts+1')){
+            if(state.dailyUser>=args[2])return {meta:{changes:0}};
+            state.dailyUser++;return {meta:{changes:1}};
+          }
           if(sql.startsWith('UPDATE pilot_global_usage SET used=used+1')){
             if(state.globalUsed>=state.globalLimit)return {meta:{changes:0}};
             state.globalUsed++;return {meta:{changes:1}};
@@ -119,5 +127,41 @@ test('overall monthly pilot cap blocks further AI requests across accounts',asyn
     assert.match((await blocked.json()).error,/global/);
     assert.equal(db.state.used,1,'no additional per-user credit consumed');
     assert.equal(db.state.globalUsed,1,'no additional global credit consumed');
+  }finally{global.fetch=previous;}
+});
+
+test('repeated upstream failures eventually stop at daily attempt limit even when credits refund',async()=>{
+  const {default:handler}=await import(url);
+  const previous=global.fetch;
+  const db=dbMock(20,200);
+  const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'private',DB:db,PILOT_DAILY_USER_ATTEMPTS:'2',PILOT_DAILY_GLOBAL_ATTEMPTS:'10'};
+  let requests=0;
+  global.fetch=async()=>{requests++;return new Response('{}',{status:503})};
+  try{
+    assert.equal((await handler.fetch(req(),env)).status,502);
+    assert.equal((await handler.fetch(req(),env)).status,502);
+    const blocked=await handler.fetch(req(),env);
+    assert.equal(blocked.status,429);
+    assert.match((await blocked.json()).error,/diario/);
+    assert.equal(requests,2,'the third request never reaches the paid provider');
+    assert.equal(db.state.used,0,'successful-summary credits are refunded');
+    assert.equal(db.state.dailyUser,2,'attempts are not refunded after failure');
+    assert.equal(db.state.dailyGlobal,3,'global attempt counter is also conservative');
+  }finally{global.fetch=previous;}
+});
+test('global daily cap prevents any provider call beyond the configured attempt budget',async()=>{
+  const {default:handler}=await import(url);
+  const previous=global.fetch;
+  const db=dbMock(20,200);
+  const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'private',DB:db,PILOT_DAILY_USER_ATTEMPTS:'10',PILOT_DAILY_GLOBAL_ATTEMPTS:'1'};
+  let requests=0;
+  global.fetch=async()=>{requests++;return new Response('{}',{status:503})};
+  try{
+    assert.equal((await handler.fetch(req(),env)).status,502);
+    const blocked=await handler.fetch(req(),env);
+    assert.equal(blocked.status,429);
+    assert.match((await blocked.json()).error,/diario/);
+    assert.equal(requests,1);
+    assert.equal(db.state.dailyGlobal,1);
   }finally{global.fetch=previous;}
 });
