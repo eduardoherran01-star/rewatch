@@ -7,8 +7,7 @@ import UniformTypeIdentifiers
  * After "Guardar", the user opens ReWatch to select priority/category.
  */
 final class ShareViewController: UIViewController {
-    private let group = "group.com.rewatch.app"
-    private let key = "rewatch.pendingShares"
+    private let inbox = ReWatchShareQueue()
     private var sharedText: String?
     private var sharedTitle = ""
     private let status = UILabel()
@@ -82,19 +81,11 @@ final class ShareViewController: UIViewController {
     }
 
     @objc private func saveShare() {
-        guard let text = sharedText, let shared = UserDefaults(suiteName: group) else {
-            status.text = "Error de configuración App Groups."
+        guard let text = sharedText, inbox.enqueue(text: text, title: sharedTitle) else {
+            status.text = "No se pudo guardar el enlace. Revisa App Groups."
             button.isEnabled = false
             return
         }
-        var pending = shared.array(forKey: key) as? [[String: String]] ?? []
-        if pending.count >= 30 { pending.removeFirst(pending.count - 29) }
-        pending.append([
-            "id": UUID().uuidString,
-            "text": text,
-            "title": String(sharedTitle.prefix(200))
-        ])
-        shared.set(pending, forKey: key)
         status.text = "Enlace enviado. Abre ReWatch para terminar de guardarlo."
         button.isEnabled = false
         extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
