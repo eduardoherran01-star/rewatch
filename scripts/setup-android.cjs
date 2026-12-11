@@ -21,8 +21,10 @@ for (const filename of ['MainActivity.java', 'ShareQueue.java', 'ReWatchInboxPlu
   if (filename === 'MainActivity.java' && fs.existsSync(destination)) {
     const current = fs.readFileSync(destination, 'utf8');
     // Only overwrite the Capacitor default skeleton or our own previous version.
+    const capacitor9Default = /^\s*package com\.rewatch\.app;\s*import android\.os\.Bundle;\s*import androidx\.activity\.EdgeToEdge;\s*import com\.getcapacitor\.BridgeActivity;\s*public class MainActivity extends BridgeActivity\s*\{\s*@Override\s*protected void onCreate\(Bundle savedInstanceState\)\s*\{\s*super\.onCreate\(savedInstanceState\);\s*EdgeToEdge\.enable\(this\);\s*\}\s*\}\s*$/s;
     const permitted = current.includes('registerPlugin(ReWatchInboxPlugin.class)') ||
-      /^\s*package com\.rewatch\.app;\s*import com\.getcapacitor\.BridgeActivity;\s*public class MainActivity extends BridgeActivity \{\s*\}\s*$/s.test(current);
+      /^\s*package com\.rewatch\.app;\s*import com\.getcapacitor\.BridgeActivity;\s*public class MainActivity extends BridgeActivity \{\s*\}\s*$/s.test(current) ||
+      capacitor9Default.test(current);
     if (!permitted) throw new Error('MainActivity.java contiene cambios personalizados; integra el receptor manualmente.');
   }
   fs.copyFileSync(source, destination);
