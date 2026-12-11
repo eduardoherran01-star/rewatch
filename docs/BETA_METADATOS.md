@@ -29,6 +29,12 @@ Los recordatorios actuales son verificaciones dentro de la aplicación, **no not
 8. Verificar accesibilidad básica, modo oscuro/contraste, pantallas pequeñas y comportamiento sin conexión.
 9. Reportar la red social, modelo de iPhone, versión de iOS, pasos exactos y resultado de cualquier error.
 
+## Icono y política: preparación para TestFlight
+
+- Se conserva el diseño SVG actual de ReWatch (`icons/rewatch.svg`). El script `scripts/generate-ios-icon.cjs` genera durante la compilación nativa un PNG **1024 × 1024 sin transparencia** y registra el recurso en el catálogo de Xcode. La versión firmada final todavía no se ha probado.
+- Está redactada una **política de privacidad preliminar** en `docs/POLITICA_PRIVACIDAD_BORRADOR.md`. Se basa en almacenamiento local, App Groups, exportación de datos, Google Fonts y enlaces a sitios externos.
+- **No se ha publicado como política definitiva**: faltan responsable legal, correo de contacto, URL estable y revisión de cumplimiento. No completar metadatos en Apple hasta recibir esos datos y aprobar el texto.
+
 ## Privacidad: hechos y pendientes para revisar
 
 El código actual guarda la biblioteca localmente mediante almacenamiento del dispositivo. La extensión iOS utiliza un App Group para entregar URLs a la aplicación. No hay un sistema de cuentas o sincronización de biblioteca implementado. La versión web se aloja en GitHub Pages y carga una fuente desde Google Fonts; abrir un video lleva al sitio externo de la plataforma correspondiente.
