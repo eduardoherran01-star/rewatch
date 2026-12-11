@@ -527,6 +527,14 @@ function localDateInput(iso){if(!iso)return '';const d=new Date(iso);if(Number.i
 function reminderFromInput(value){if(!value)return null;const date=new Date(value);if(!Number.isFinite(date.getTime()))throw new Error('Fecha inválida');return date.toISOString();}
 function reminderDue(item,now=Date.now()){return !!item.reminderAt && !item.watched && new Date(item.reminderAt).getTime()<=now;}
 function reminderLabel(item){if(!item.reminderAt)return '';const d=new Date(item.reminderAt);return (reminderDue(item)?'🔔 Recordatorio pendiente: ':'🔔 Recordatorio: ')+d.toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'});}
+const shownReminders=new Set();
+function checkReminders(){
+  const due=items.filter(i=>reminderDue(i));
+  const newlyDue=due.filter(i=>!shownReminders.has(String(i.id)+'|'+i.reminderAt));
+  newlyDue.forEach(i=>shownReminders.add(String(i.id)+'|'+i.reminderAt));
+  if(newlyDue.length){showToast('🔔 Tienes '+due.length+' recordatorio(s) pendientes');renderGrid();}
+}
+
 function renderCategories(){
   const el=document.getElementById('category-filter');if(!el)return;
   el.innerHTML='';
@@ -799,8 +807,9 @@ function init(){
   renderCategories();
   renderGrid();
   checkInstall();
-  const due=items.filter(i=>reminderDue(i)).length;
-  if(due)setTimeout(()=>showToast('🔔 Tienes '+due+' recordatorio(s) pendientes'),500);
+  setTimeout(checkReminders,500);
+  // Foreground reminder checks; actual OS-level push/local alerts require native mobile development.
+  setInterval(checkReminders,30000);
   const p=new URLSearchParams(window.location.search);
   const su=p.get('url')||p.get('text');
   if(su){ history.replaceState({},'',location.pathname); setTimeout(()=>openShare(su),300); }
