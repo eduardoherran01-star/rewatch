@@ -43,7 +43,7 @@ jobs:
       - name: Verify native extension target
         run: |
           xcodebuild -list -project ios/App/App.xcodeproj
-          grep -q 'ReWatchViewController' ios/App/App/Base.lproj/Main.storyboard
+          grep -q 'ReWatchViewController' ios/App/App/CapacitorView.swift
       - name: Build unsigned iOS Simulator app
         run: |
           xcodebuild -project ios/App/App.xcodeproj \
