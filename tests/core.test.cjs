@@ -98,3 +98,30 @@ test('Capacitor points at generated web output',()=>{
   assert.equal(config.webDir,'www');
   assert.equal(config.appName,'ReWatch');
 });
+
+test('Aurora theme is linked and dashboard landmarks remain available',()=>{
+  assert.match(html, /<link rel="stylesheet" href="\.\/styles\/aurora\.css"/);
+  for(const id of ['header','subtitle','search-input','stat-pending','stat-due','stat-done','overview','platform-strip','tabs','category-filter','content','grid','bottom-nav','toast']){
+    assert.ok(html.includes('id="'+id+'"'), 'missing '+id);
+  }
+  const css=fs.readFileSync(require('node:path').join(__dirname,'..','styles','aurora.css'),'utf8');
+  for(const selector of ['.brand-mark','.overview-stat','.card-thumb','.play-orb','#bottom-nav','@media(max-width:700px)','prefers-reduced-motion']){
+    assert.ok(css.includes(selector),'missing theme rule: '+selector);
+  }
+});
+test('dashboard updates visible counts without writing to storage',()=>{
+  const byId=new Map();
+  for(const id of ['subtitle','stat-pending','stat-due','stat-done']){
+    byId.set(id,{textContent:''});
+  }
+  const oldDoc=sandbox.document;
+  sandbox.document={getElementById(id){return byId.get(id)||null;}};
+  try{
+    vm.runInContext("items=[];renderSubtitle()",sandbox);
+    assert.equal(byId.get('stat-pending').textContent,0);
+    assert.equal(byId.get('stat-done').textContent,0);
+    vm.runInContext("items=[mkItem('https://youtu.be/a','high','A'),{...mkItem('https://youtu.be/b','low','B'),watched:true}];renderSubtitle()",sandbox);
+    assert.equal(byId.get('stat-pending').textContent,1);
+    assert.equal(byId.get('stat-done').textContent,1);
+  }finally{sandbox.document=oldDoc;}
+});
