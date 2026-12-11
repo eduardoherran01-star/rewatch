@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="ReWatch"/>
-<meta name="theme-color" content="#ffffff"/>
+<meta name="theme-color" content="#141629"/>
 <title>ReWatch</title>
 <link rel="manifest" href="./manifest.webmanifest"/>
 <meta name="description" content="Organiza videos de redes sociales por prioridad, categoría y recordatorios."/>
@@ -387,24 +387,48 @@ textarea.txt-input { min-height:65px;resize:vertical; }
 @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes fadeIn  { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 </style>
+<link rel="stylesheet" href="./styles/aurora.css"/>
 </head>
 <body>
 <div id="app">
   <div id="header">
     <div class="header-row">
-      <div>
-        <div class="logo">ReWatch</div>
-        <div class="subtitle" id="subtitle">Cargando...</div>
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">▶</span>
+        <div>
+          <div class="eyebrow">Tu videoteca personal</div>
+          <div class="logo">ReWatch<span style="color:#f2a2d3;-webkit-text-fill-color:#f2a2d3">.</span></div>
+          <div class="subtitle" id="subtitle">Cargando...</div>
+        </div>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
-        <button title="Exportar respaldo de mis videos" aria-label="Exportar respaldo" onclick="exportBackup()" style="background:#f0f1ff;border:none;border-radius:12px;font-size:19px;width:42px;height:42px;cursor:pointer">⬇️</button>
+      <div class="header-actions">
+        <button class="header-export" title="Exportar respaldo de mis videos" aria-label="Exportar respaldo" onclick="exportBackup()">↓</button>
         <button class="btn-add" aria-label="Guardar video" onclick="openShare()">+</button>
       </div>
     </div>
     <div class="search-wrap">
-      <span style="color:#ccc;font-size:15px">🔍</span>
-      <input type="search" placeholder="Buscar videos guardados..." id="search-input" oninput="renderGrid()"/>
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" placeholder="Encuentra ese video que guardaste..." id="search-input" aria-label="Buscar videos" oninput="renderGrid()"/>
     </div>
+    <section id="overview" aria-label="Resumen de tu biblioteca">
+      <div class="overview-intro">
+        <span class="overview-kicker">✦ Todo lo que te inspira, en un lugar</span>
+        <strong>Guárdalo ahora. <span style="color:#ffb6e4">Vuelve cuando quieras.</span></strong>
+        <p>Ideas, inspiración y videos favoritos, listos para redescubrir.</p>
+      </div>
+      <div class="overview-stat">
+        <span class="stat-icon" aria-hidden="true">▦</span>
+        <strong id="stat-pending">0</strong><small>Por ver</small>
+      </div>
+      <div class="overview-stat alert">
+        <span class="stat-icon" aria-hidden="true">◷</span>
+        <strong id="stat-due">0</strong><small>Por revisar</small>
+      </div>
+      <div class="overview-stat finished">
+        <span class="stat-icon" aria-hidden="true">✓</span>
+        <strong id="stat-done">0</strong><small>Vistos</small>
+      </div>
+    </section>
   </div>
 
   <div id="install-banner">
@@ -560,7 +584,12 @@ function counts(){ return{ all:items.filter(i=>!i.watched).length, high:items.fi
 function setTab(t){ tab=t; renderTabs(); renderCategories(); renderGrid(); }
 function setNav(id){ document.querySelectorAll('.nbtn').forEach(b=>b.classList.remove('active')); const el=document.getElementById(id); if(el)el.classList.add('active'); }
 
-function renderSubtitle(){ const c=counts(); document.getElementById('subtitle').textContent=c.all+' por ver · '+c.done+' vistos'; }
+function renderSubtitle(){
+  const c=counts();
+  document.getElementById('subtitle').textContent=c.all+' por ver · '+c.done+' vistos';
+  const data={ 'stat-pending':c.all, 'stat-due':new Set(items.filter(i=>!i.watched&&(expired(i)||reminderDue(i))).map(i=>i.id)).size, 'stat-done':c.done };
+  Object.entries(data).forEach(([id,value])=>{ const el=document.getElementById(id);if(el)el.textContent=value; });
+}
 
 function renderPlatformStrip(){
   const s=document.getElementById('platform-strip');
@@ -596,10 +625,10 @@ function renderGrid(){
   }
   f.forEach((item,i)=>{
     const pm=PM[item.platform]||PM.other, pr=PR[item.priority], ex=expired(item);
-    const card=document.createElement('div'); card.className='card'; card.style.animationDelay=Math.min(i*0.05,0.3)+'s';
+    const card=document.createElement('div'); card.className='card';card.dataset.platform=PM[item.platform]?item.platform:'other';card.dataset.priority=item.priority;card.style.animationDelay=Math.min(i*0.05,0.3)+'s';
     card.innerHTML=`
-      <div class="card-thumb" style="background:${pm.bg}">
-        <span class="ti">${pm.icon}</span>
+      <div class="card-thumb">
+        <span class="play-orb"><span class="ti">${pm.icon}</span></span>
         <span class="card-badge" style="background:${pr.g}">${pr.emoji} ${pr.label}</span>
         ${item.watched?'<span class="watched-lbl">✓ Visto</span>':''}
         ${ex&&!item.watched?'<div class="expired-bar">⏰ VENCIDO</div>':''}
