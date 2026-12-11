@@ -533,6 +533,8 @@ function validItem(raw){
   if(raw.notes!==undefined && (typeof raw.notes!=='string' || raw.notes.length>2000))return false;
   if(raw.reminderAt!==undefined && raw.reminderAt!==null &&
     (typeof raw.reminderAt!=='string' || !Number.isFinite(Date.parse(raw.reminderAt))))return false;
+  if(raw.openedAt!==undefined && raw.openedAt!==null &&
+    (typeof raw.openedAt!=='string' || !Number.isFinite(Date.parse(raw.openedAt))))return false;
   return !Number.isNaN(Date.parse(raw.expiresAt)) && !Number.isNaN(Date.parse(raw.createdAt));
 }
 function save(){
@@ -634,6 +636,7 @@ function renderCategories(){
   if(categoryFilter && !names.includes(categoryFilter))categoryFilter='';
   names.forEach(name=>{const b=document.createElement('button');b.type='button';b.className='category-chip'+(name===categoryFilter?' active':'');b.textContent=name||'📁 Todas las categorías';b.onclick=()=>{categoryFilter=name;renderCategories();renderGrid();};el.appendChild(b);});
 }
+function pendingOpenCount(){return items.filter(i=>!i.watched&&!i.openedAt).length;}
 function counts(){ return{ all:items.filter(i=>!i.watched).length, high:items.filter(i=>i.priority==='high'&&!i.watched).length, medium:items.filter(i=>i.priority==='medium'&&!i.watched).length, low:items.filter(i=>i.priority==='low'&&!i.watched).length, expired:items.filter(i=>expired(i)&&!i.watched).length, done:items.filter(i=>i.watched).length }; }
 
 function setTab(t){ tab=t; renderTabs(); renderCategories(); renderGrid(); }
@@ -641,7 +644,7 @@ function setNav(id){ document.querySelectorAll('.nbtn').forEach(b=>b.classList.r
 
 function renderSubtitle(){
   const c=counts();
-  if(window.ReWatchBadge)window.ReWatchBadge.sync(c.all);
+  if(window.ReWatchBadge)window.ReWatchBadge.sync(pendingOpenCount());
   document.getElementById('subtitle').textContent=c.all+' por ver · '+c.done+' vistos';
   const data={ 'stat-pending':c.all, 'stat-due':new Set(items.filter(i=>!i.watched&&(expired(i)||reminderDue(i))).map(i=>i.id)).size, 'stat-done':c.done };
   Object.entries(data).forEach(([id,value])=>{ const el=document.getElementById(id);if(el)el.textContent=value; });
@@ -737,6 +740,17 @@ function renderGrid(){
   renderSubtitle();
 }
 
+function markOpened(id){
+  if(storageReadFailed)return false;
+  const index=items.findIndex(i=>i.id===id);
+  if(index<0)return false;
+  if(items[index].openedAt)return true;
+  const previous=items[index];
+  items[index]={...previous,openedAt:new Date().toISOString()};
+  if(!save()){items[index]=previous;return false;}
+  renderSubtitle();
+  return true;
+}
 function toggleWatch(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de cambiar videos');return;}items=items.map(i=>i.id===id?{...i,watched:!i.watched}:i);save();renderTabs();renderCategories();renderGrid();}
 function deleteItem(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de eliminar');return;}items=items.filter(i=>i.id!==id);save();renderTabs();renderCategories();renderGrid();showToast('🗑 Eliminado');}
 function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escribir: error en datos guardados');return false;}if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}const previous=items;items=[item,...items];const ok=save();if(!ok){items=previous;return false;}renderTabs();renderCategories();renderGrid();showToast('✅ Video guardado');return true;}
@@ -911,13 +925,14 @@ function openDetail(id){
       ${item.notes?`<p style="font-size:12px;color:#777;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px">${esc(item.notes)}</p>`:''}
       <button class="btn-back" style="width:100%;margin-top:4px" id="edit-from-detail">✏️ Editar video</button>
       <div class="det-actions">
-        <a href="${esc(safeUrl(item.url)||"#")}" target="_blank" rel="noopener noreferrer" class="btn-open">Abrir video ↗</a>
+        <a href="${esc(safeUrl(item.url)||"#")}" target="_blank" rel="noopener noreferrer" class="btn-open" id="open-video-from-detail">Abrir video ↗</a>
         <button class="btn-wt" style="background:${item.watched?'#f5f5f5':'#e8f5e9'};color:${item.watched?'#bbb':'#2e7d32'}" onclick="toggleWatch(${item.id});rmModal()">${item.watched?'↩ No visto':'✓ Marcar visto'}</button>
         <button class="btn-dd" onclick="deleteItem(${item.id});rmModal()">🗑</button>
       </div>
     </div>
   </div>`;
   document.body.appendChild(ov);
+  document.getElementById('open-video-from-detail').addEventListener('click',()=>markOpened(id));
   document.getElementById('edit-from-detail').onclick=()=>openEdit(id);
 }
 
