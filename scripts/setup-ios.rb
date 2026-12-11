@@ -28,16 +28,29 @@ FileUtils.mkdir_p(extension_dir)
   FileUtils.cp(File.join(root, source), destination)
 end
 
-# The Capacitor storyboard instantiates the plugin-aware bridge controller.
+# Capacitor 9's SwiftUI entry point creates the bridge in CapacitorView.swift.
+# Older scaffolds used Main.storyboard; support either location safely.
+swiftui_view = File.join(app_dir, 'CapacitorView.swift')
 storyboard = File.join(app_dir, 'Base.lproj', 'Main.storyboard')
-abort 'Missing generated Main.storyboard' unless File.file?(storyboard)
-xml = File.read(storyboard)
-if xml.include?('customClass="CAPBridgeViewController"')
-  xml = xml.gsub(/customClass="CAPBridgeViewController"(?: customModule="[^"]+")?(?: customModuleProvider="[^"]+")?/, 'customClass="ReWatchViewController" customModule="App" customModuleProvider="target"')
-elsif !xml.include?('customClass="ReWatchViewController"')
-  abort 'Could not locate CAPBridgeViewController in Main.storyboard'
+if File.file?(swiftui_view)
+  source = File.read(swiftui_view)
+  if source.include?('CAPBridgeViewController()')
+    source = source.sub('CAPBridgeViewController()', 'ReWatchViewController()')
+  elsif !source.include?('ReWatchViewController()')
+    abort 'Could not locate the Capacitor bridge in CapacitorView.swift'
+  end
+  File.write(swiftui_view, source)
+elsif File.file?(storyboard)
+  xml = File.read(storyboard)
+  if xml.include?('customClass="CAPBridgeViewController"')
+    xml = xml.gsub(/customClass="CAPBridgeViewController"(?: customModule="[^"]+")?(?: customModuleProvider="[^"]+")?/, 'customClass="ReWatchViewController" customModule="App" customModuleProvider="target"')
+  elsif !xml.include?('customClass="ReWatchViewController"')
+    abort 'Could not locate the Capacitor bridge in Main.storyboard'
+  end
+  File.write(storyboard, xml)
+else
+  abort 'Missing CapacitorView.swift and Main.storyboard'
 end
-File.write(storyboard, xml)
 
 app_group = project.main_group.find_subpath('App', true)
 source_phase = app.source_build_phase
