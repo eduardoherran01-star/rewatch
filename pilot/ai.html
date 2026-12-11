@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>ReWatch AI · Piloto</title>
+<meta name="robots" content="noindex,nofollow"/><meta name="theme-color" content="#251252"/>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#201833;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:720px;margin:0 auto;padding:24px 17px 70px}header{margin-bottom:24px}.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#6e4ebf}h1{font-size:32px;line-height:1.1;margin:5px 0;color:#2d1767}h2{font-size:19px;margin:0 0 12px}p{color:#665b78}section{background:white;border:1px solid #e6dff2;border-radius:22px;padding:22px;margin-bottom:18px;box-shadow:0 4px 18px #28204b08}label{display:block;font-weight:700;margin:14px 0 6px}input,select,textarea{width:100%;border:1px solid #d7cde5;border-radius:12px;padding:11px;font:inherit;background:#fff;color:#201833}textarea{min-height:200px;resize:vertical}input[type=checkbox]{width:18px;height:18px;accent-color:#7144d6}button{border:none;border-radius:14px;background:linear-gradient(115deg,#5056e8,#8b39da,#e33c9b);color:#fff;padding:13px 22px;font:inherit;font-weight:800;cursor:pointer;width:100%}button[disabled]{opacity:.55;cursor:wait}.check{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:#4f4562;margin:20px 0}.check label{font-weight:400;margin:0}.hint{font-size:12px;color:#685d79}.notice{padding:12px 14px;background:#f5efff;border-radius:12px;color:#533b85;font-size:13px}#status{margin:14px 0 0;font-size:14px;min-height:24px}#status.error{color:#aa1744}#status.success{color:#306b46}#result{display:none}#result.visible{display:block}ul{padding-left:21px}li{margin:6px 0}.pill{font-size:12px;display:inline-flex;background:#e8dcfd;color:#5426a1;font-weight:800;border-radius:50px;padding:5px 11px;margin-bottom:12px}footer{color:#8a7f9b;font-size:12px;text-align:center}@media(max-width:500px){main{padding-top:18px}section{padding:18px}}
+</style></head>
+<body>
+<main>
+<header><div class="eyebrow">ReWatch · acceso anticipado</div><h1>Tu video, convertido en ideas.</h1><p>Pega una transcripción o un texto autorizado para obtener un resumen útil. ReWatch no puede ver un video solo por recibir su enlace.</p></header>
+<section><h2>✨ ReWatch AI · Piloto</h2>
+<p class="notice">Prueba privada. Solo funciona con un código de invitación válido y cuando el servidor de IA esté habilitado. Los textos se envían al proveedor de IA únicamente con tu consentimiento.</p>
+<label for="token">Código privado de acceso</label><input id="token" type="password" autocomplete="off" placeholder="Código de invitación" minlength="32" maxlength="128"/>
+<div class="hint">Tu código se conserva solo en la memoria de esta página; no se guarda en el navegador.</div>
+<label for="source">¿Qué información estás proporcionando?</label>
+<select id="source"><option value="user_transcript">Transcripción que tengo derecho a utilizar</option><option value="authorized_captions">Subtítulos autorizados</option><option value="description">Solo descripción del video</option><option value="user_notes">Mis notas personales</option></select>
+<label for="url">Enlace del video (opcional)</label><input id="url" type="url" placeholder="https://www.youtube.com/..." autocomplete="off"/>
+<label for="text">Transcripción, descripción o notas</label><textarea id="text" maxlength="25000" placeholder="Pega aquí al menos 80 caracteres de contenido permitido para analizar..."></textarea>
+<div class="hint"><span id="count">0</span> / 25,000 caracteres. No se descarga ni se extrae contenido automáticamente de las plataformas.</div>
+<div class="check"><input id="consent" type="checkbox"/><label for="consent">Confirmo que tengo permiso para procesar este contenido y acepto enviarlo al proveedor de IA para generar el resumen.</label></div>
+<button id="run" type="button">Generar resumen con IA</button><p id="status" role="status" aria-live="polite"></p>
+</section>
+<section id="result" aria-live="polite">
+<span class="pill" id="label"></span>
+<h2>Idea principal</h2><p id="idea"></p>
+<h2>Puntos importantes</h2><ul id="bullets"></ul>
+<h2>Acciones sugeridas</h2><ul id="actions"></ul>
+<h2>Límites de la fuente</h2><p id="limitations"></p>
+<button type="button" id="copy">Copiar resumen</button>
+</section>
+<footer>ReWatch no inventa transcripciones ni afirma haber visto un video sin contenido de respaldo.</footer>
+</main>
+<script>
+'use strict';
+const API_ENDPOINT=__REWATCH_AI_ENDPOINT_JSON__;
+const $=id=>document.getElementById(id);
+let lastResult=null;
+$('text').addEventListener('input',()=>$('count').textContent=$('text').value.length);
+function fillList(id,values){
+  const node=$(id);node.replaceChildren();
+  for(const value of values){
+    const li=document.createElement('li');li.textContent=value;node.appendChild(li);
+  }
+}
+$('run').addEventListener('click',async()=>{
+  $('status').textContent='';$('status').className='';$('result').classList.remove('visible');
+  const token=$('token').value.trim();
+  const text=$('text').value.trim();
+  if(!API_ENDPOINT){$('status').textContent='El servidor de IA aún no está habilitado.';$('status').className='error';return}
+  if(!/^[A-Za-z0-9_-]{32,128}$/.test(token)){$('status').textContent='Introduce un código privado de acceso válido.';$('status').className='error';return}
+  if(text.length<80||text.length>25000){$('status').textContent='Pega entre 80 y 25,000 caracteres.';$('status').className='error';return}
+  if(!$('consent').checked){$('status').textContent='Debes confirmar tu permiso y consentimiento.';$('status').className='error';return}
+  const button=$('run');button.disabled=true;
+  $('status').textContent='Generando un resumen fundamentado...';
+  try{
+    const response=await fetch(API_ENDPOINT,{method:'POST',headers:{
+      Authorization:'Bearer '+token,'Content-Type':'application/json'
+    },body:JSON.stringify({sourceType:$('source').value,sourceText:text,url:$('url').value.trim(),consent:true})});
+    let payload={};try{payload=await response.json()}catch{}
+    if(!response.ok)throw new Error(payload.error||'Error de servicio ('+response.status+')');
+    const summary=payload.summary;if(!summary||!Array.isArray(summary.bullets))throw new Error('Formato del resumen inválido');
+    lastResult=summary;
+    $('label').textContent=summary.label;
+    $('idea').textContent=summary.mainIdea;
+    fillList('bullets',summary.bullets);
+    fillList('actions',summary.actions);
+    $('limitations').textContent=summary.limitations||'Comprobar los datos en la fuente original.';
+    $('result').classList.add('visible');
+    $('status').textContent='Resumen generado.';
+    $('status').className='success';
+  }catch(error){$('status').textContent=error.message||'Error de conexión';$('status').className='error'}
+  finally{button.disabled=false}
+});
+$('copy').addEventListener('click',async()=>{
+  if(!lastResult)return;
+  const s=lastResult;
+  const txt=[s.label,'Idea principal: '+s.mainIdea,'Puntos importantes:',...s.bullets.map(v=>'- '+v),'Acciones:',...s.actions.map(v=>'- '+v),'Límites: '+s.limitations].join('\n');
+  try{await navigator.clipboard.writeText(txt);$('status').textContent='Resumen copiado.'}
+  catch{$('status').textContent='No se pudo copiar el resumen.'}
+});
+</script></body></html>
