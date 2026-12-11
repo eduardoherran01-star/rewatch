@@ -335,3 +335,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
+
+/* Hero video detail and welcoming first-run experience */
+.overlay[data-platform="instagram"] .det-thumb{background:linear-gradient(125deg,#7136aa,#d3528e 70%,#ed9762)!important}
+.overlay[data-platform="tiktok"] .det-thumb{background:linear-gradient(125deg,#164c5c,#48367e 76%,#a9498c)!important}
+.overlay[data-platform="youtube"] .det-thumb{background:linear-gradient(125deg,#821d48,#db5963)!important}
+.overlay[data-platform="facebook"] .det-thumb{background:linear-gradient(125deg,#254394,#6b8dc6)!important}
+.overlay[data-platform="twitter"] .det-thumb{background:linear-gradient(125deg,#27395a,#59567d)!important}
+.overlay[data-platform="other"] .det-thumb{background:linear-gradient(125deg,#53367d,#994b8a)!important}
+.empty-cta{display:inline-block;flex:unset;width:auto;margin:22px auto 0;padding:12px 22px;border-radius:13px}
+.empty-cta:hover{filter:brightness(1.09)}
