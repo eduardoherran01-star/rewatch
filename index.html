@@ -389,7 +389,7 @@ textarea.txt-input { min-height:65px;resize:vertical; }
 @keyframes fadeIn  { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 </style>
 <link rel="stylesheet" href="./styles/aurora.css"/>
-<link rel="stylesheet" href="./styles/studio.css?v=3"/>
+<link rel="stylesheet" href="./styles/studio.css?v=4"/>
 </head>
 <body>
 <div id="app">
@@ -403,7 +403,7 @@ textarea.txt-input { min-height:65px;resize:vertical; }
         <div><span class="eyebrow">REWATCH · STUDIO 2.0</span><h1 class="logo">rewatch<span>.</span></h1></div>
       </div>
       <div class="header-actions">
-        <button id="enable-app-badge" class="enable-app-badge" type="button" hidden title="Activar el número de pendientes sobre el icono del iPhone">Activar contador</button>
+        <button id="enable-app-badge" class="enable-app-badge" type="button" hidden title="Mostrar el número de videos por abrir sobre el icono instalado de ReWatch; requiere permitir notificaciones">Activar contador</button>
         <button class="header-export" title="Descargar respaldo" aria-label="Descargar respaldo" onclick="exportBackup()">⇩</button>
         <button class="header-export" title="Importar respaldo" aria-label="Importar respaldo" onclick="document.getElementById('rw-backup-file').click()">⇧</button>
         <input id="rw-backup-file" type="file" accept=".json,application/json" hidden onchange="importBackupFile(this.files&&this.files[0]);this.value='';"/>
