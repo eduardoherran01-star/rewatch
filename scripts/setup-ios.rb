@@ -79,6 +79,8 @@ unless project.targets.any? { |t| t.name == 'ShareExtension' }
     settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.rewatch.app.share'
     settings['PRODUCT_NAME'] = 'ShareExtension'
     settings['PRODUCT_MODULE_NAME'] = 'ShareExtension'
+    settings['MARKETING_VERSION'] = '0.1.0'
+    settings['CURRENT_PROJECT_VERSION'] = '1'
     settings['INFOPLIST_FILE'] = 'ShareExtension/Info.plist'
     settings['GENERATE_INFOPLIST_FILE'] = 'NO'
     settings['CODE_SIGN_ENTITLEMENTS'] = 'ShareExtension/ReWatchShare.entitlements'
