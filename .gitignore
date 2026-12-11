@@ -7,3 +7,14 @@ ios/
 .env
 .env.*
 !.env.example
+
+# Cloudflare local credentials, caches, dev state and compiled artifacts
+.dev.vars
+.dev.vars.*
+api/.dev.vars
+api/.dev.vars.*
+.wrangler/
+api/.wrangler/
+*.p8
+*.p12
+*.mobileprovision
