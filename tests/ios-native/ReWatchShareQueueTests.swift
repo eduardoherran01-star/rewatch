@@ -70,3 +70,29 @@ final class ReWatchShareQueueTests: XCTestCase {
         XCTAssertEqual(queue.pendingCount(), 0)
     }
 }
+
+
+final class ReWatchShareLinkTests: XCTestCase {
+    func testInstagramCaption() {
+        XCTAssertEqual(ReWatchShareLink.extract(from: "Mira esto: https://www.instagram.com/reel/ABC123/?igsh=xyz"), "https://www.instagram.com/reel/ABC123/?igsh=xyz")
+    }
+
+    func testTikTokCaptionWithSurroundingPunctuation() {
+        XCTAssertEqual(ReWatchShareLink.extract(from: "Mira (https://vm.tiktok.com/XYZ123/)."), "https://vm.tiktok.com/XYZ123/")
+    }
+
+    func testYouTubeDirectURL() {
+        XCTAssertEqual(ReWatchShareLink.extract(from: "https://youtu.be/test123"), "https://youtu.be/test123")
+    }
+
+    func testUnsafeOrMissingURLIsRejected() {
+        XCTAssertNil(ReWatchShareLink.extract(from: "javascript:alert(1)"))
+        XCTAssertNil(ReWatchShareLink.extract(from: "Texto sin enlace"))
+        XCTAssertNil(ReWatchShareLink.extract(from: "https://name:pass@youtube.com/video"))
+    }
+
+    func testLongCaptionDoesNotTruncateLink() {
+        let caption = String(repeating: "m", count: 5000) + " https://youtu.be/last"
+        XCTAssertEqual(ReWatchShareLink.extract(from: caption), "https://youtu.be/last")
+    }
+}
