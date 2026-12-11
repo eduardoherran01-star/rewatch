@@ -20,6 +20,7 @@ FileUtils.mkdir_p(extension_dir)
 {
   'native/ios/App/ReWatchInboxPlugin.swift' => File.join(app_dir, 'ReWatchInboxPlugin.swift'),
   'native/ios/Shared/ReWatchShareQueue.swift' => File.join(app_dir, 'ReWatchShareQueue.swift'),
+  'native/ios/Shared/ReWatchShareLink.swift' => File.join(app_dir, 'ReWatchShareLink.swift'),
   'native/ios/App/ReWatchViewController.swift' => File.join(app_dir, 'ReWatchViewController.swift'),
   'native/ios/App/ReWatch.entitlements' => File.join(app_dir, 'ReWatch.entitlements'),
   'native/ios/ShareExtension/ShareViewController.swift' => File.join(extension_dir, 'ShareViewController.swift'),
@@ -29,7 +30,9 @@ FileUtils.mkdir_p(extension_dir)
   FileUtils.cp(File.join(root, source), destination)
 end
 # Copy the same shared Swift source to both targets. Hash keys must remain unique.
-FileUtils.cp(File.join(root, 'native/ios/Shared/ReWatchShareQueue.swift'), File.join(extension_dir, 'ReWatchShareQueue.swift'))
+%w[ReWatchShareQueue.swift ReWatchShareLink.swift].each do |name|
+  FileUtils.cp(File.join(root, 'native/ios/Shared', name), File.join(extension_dir, name))
+end
 
 # Capacitor 9's SwiftUI entry point creates the bridge in CapacitorView.swift.
 # Older scaffolds used Main.storyboard; support either location safely.
@@ -57,7 +60,7 @@ end
 
 app_group = project.main_group.find_subpath('App', true)
 source_phase = app.source_build_phase
-%w[ReWatchInboxPlugin.swift ReWatchViewController.swift ReWatchShareQueue.swift].each do |name|
+%w[ReWatchInboxPlugin.swift ReWatchViewController.swift ReWatchShareQueue.swift ReWatchShareLink.swift].each do |name|
   reference = app_group.files.find { |f| f.path == name } || app_group.new_file(name)
   source_phase.add_file_reference(reference) unless source_phase.files_references.include?(reference)
 end
@@ -73,7 +76,7 @@ unless project.targets.any? { |t| t.name == 'ShareExtension' }
 
   target_group = project.main_group.find_subpath('ShareExtension', true)
   target_group.path = 'ShareExtension'
-  %w[ShareViewController.swift ReWatchShareQueue.swift].each do |name|
+  %w[ShareViewController.swift ReWatchShareQueue.swift ReWatchShareLink.swift].each do |name|
     reference = target_group.new_file(name)
     ext.source_build_phase.add_file_reference(reference)
   end
