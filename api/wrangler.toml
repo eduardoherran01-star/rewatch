@@ -1,0 +1,14 @@
+name = "rewatch-ai-private"
+main = "worker.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+# CHANGE after deploy/migration; do not leave the original Pages origin enabled after switching domains.
+[vars]
+ALLOWED_ORIGIN = "https://eduardoherran01-star.github.io"
+OPENAI_MODEL = "gpt-4.1-mini"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rewatch-ai-pilot"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
