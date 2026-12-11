@@ -1,0 +1,43 @@
+// node --test (Node.js >=18); no extra dependencies
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const html=fs.readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8');
+const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)];
+assert.equal(scripts.length,1,'Expected one inline application script');
+const code=scripts[0][1].replace(/\\binit\\(\\);\\s*$/, '');
+const sandbox={URL,Date,Math,JSON,console,setTimeout(){},clearTimeout(){},navigator:{},window:{location:{search:''}},history:{},localStorage:{getItem(){return null},setItem(){}}};
+vm.createContext(sandbox);
+vm.runInContext(code,sandbox);
+test('only HTTP(S) URLs are accepted',()=>{
+  assert.equal(sandbox.safeUrl('javascript:alert(1)'),null);
+  assert.equal(sandbox.safeUrl('data:text/html,hi'),null);
+  assert.equal(sandbox.safeUrl('https://user:pass@youtube.com/a'),null);
+  assert.equal(sandbox.safeUrl('https://youtu.be/abc'),'https://youtu.be/abc');
+});
+test('platform recognition rejects lookalike domains',()=>{
+  assert.equal(sandbox.dp('https://instagram.com.evil.test/reel/a'),'other');
+  assert.equal(sandbox.dp('https://notinstagram.com/reel/a'),'other');
+  assert.equal(sandbox.dp('https://www.instagram.com/reel/a'),'instagram');
+  assert.equal(sandbox.dp('https://m.youtube.com/watch?v=1'),'youtube');
+  assert.equal(sandbox.dp('https://vm.tiktok.com/123'),'tiktok');
+});
+test('user-supplied HTML is encoded',()=>{
+  assert.equal(sandbox.esc('<img src=x onerror="alert(1)">'),'&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+  assert.equal(sandbox.esc("Tom & Jerry's"),'Tom &amp; Jerry&#39;s');
+});
+test('video construction retains priority expiration and rejects dangerous URLs',()=>{
+  const item=sandbox.mkItem('https://youtu.be/abc','high','Prueba');
+  assert.equal(item.priority,'high');
+  assert.equal(item.platform,'youtube');
+  assert.equal(item.title,'Prueba');
+  assert.equal(item.watched,false);
+  assert.throws(()=>sandbox.mkItem('javascript:alert(1)','high'));
+  assert.throws(()=>sandbox.mkItem('https://youtu.be/abc','unknown'));
+});
+test('duplicate check ignores fragments and sees existing saved links',()=>{
+  sandbox.items=[sandbox.mkItem('https://youtu.be/abc#t=12','low','Guardado')];
+  assert.equal(sandbox.alreadySaved('https://youtu.be/abc#t=22'),true);
+  assert.equal(sandbox.alreadySaved('https://youtu.be/other'),false);
+});
