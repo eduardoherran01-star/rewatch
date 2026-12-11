@@ -20,5 +20,5 @@ test('commercial page only advertises legitimate source-grounded AI summaries',(
 test('the build publishes the premium landing as static marketing content without payments',()=>{
   assert.match(build,/'pro.html'/);
   assert.match(landing,/href="\.\/index.html"/);
-  assert.doesNotMatch(landing,/buy\.stripe\.com|checkout\.stripe\.com|stripe\.redirectToCheckout|/);
+  assert.doesNotMatch(landing,/buy\.stripe\.com|checkout\.stripe\.com|stripe\.redirectToCheckout/);
 });
