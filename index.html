@@ -386,7 +386,10 @@ body { overflow: hidden; }
         <div class="logo">ReWatch</div>
         <div class="subtitle" id="subtitle">Cargando...</div>
       </div>
-      <button class="btn-add" onclick="openShare()">+</button>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button title="Exportar respaldo de mis videos" aria-label="Exportar respaldo" onclick="exportBackup()" style="background:#f0f1ff;border:none;border-radius:12px;font-size:19px;width:42px;height:42px;cursor:pointer">⬇️</button>
+        <button class="btn-add" aria-label="Guardar video" onclick="openShare()">+</button>
+      </div>
     </div>
     <div class="search-wrap">
       <span style="color:#ccc;font-size:15px">🔍</span>
@@ -461,18 +464,47 @@ function expired(i){ return new Date()>new Date(i.expiresAt); }
 function dl(i){ const d=Math.ceil((new Date(i.expiresAt)-new Date())/86400000); return d<=0?'Vencido':d===1?'Vence hoy':d+'d restantes'; }
 function mkItem(url,pri,title){ const valid=safeUrl(url);if(!valid||!PR[pri])throw new Error('Enlace o prioridad inválidos');const pl=dp(valid),days=PR[pri].days,exp=new Date();exp.setDate(exp.getDate()+days);return{id:Date.now()+Math.random(),url:valid,platform:pl,priority:pri,title:title||et(valid),createdAt:new Date().toISOString(),expiresAt:exp.toISOString(),watched:false}; }
 
-function save(){ try{localStorage.setItem('rw3',JSON.stringify(items));}catch{} }
+function validItem(raw){
+  if(!raw || typeof raw!=='object' || !safeUrl(raw.url) || !PR[raw.priority])return false;
+  if(typeof raw.title!=='string' || typeof raw.platform!=='string' || typeof raw.watched!=='boolean')return false;
+  if((typeof raw.id!=='number' || !Number.isFinite(raw.id)) && (typeof raw.id!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(raw.id)))return false;
+  return !Number.isNaN(Date.parse(raw.expiresAt)) && !Number.isNaN(Date.parse(raw.createdAt));
+}
+function save(){
+  try{localStorage.setItem('rw3',JSON.stringify(items));return true;}
+  catch(error){console.error('No se pudieron guardar los videos',error);showToast('⚠️ No se pudo guardar en este dispositivo');return false;}
+}
 function load(){
-  try{ const r=localStorage.getItem('rw3'); if(r){items=JSON.parse(r);return;} }catch{}
-  items=[
-    mkItem('https://www.instagram.com/reel/abc123/','high','Tutorial de React que me cambió la vida'),
-    mkItem('https://www.tiktok.com/@chef/video/999','medium','Receta de pasta en 3 minutos 🍝'),
-    mkItem('https://youtu.be/xyz789','low','Documental naturaleza 4K · BBC'),
-    mkItem('https://www.instagram.com/reel/def456/','medium','Workout rutina matutina 💪'),
-    mkItem('https://www.facebook.com/watch/?v=1','high','Live de emprendimiento · resumen'),
-    mkItem('https://www.tiktok.com/@travel/video/3','low','Top 10 destinos en México 🌮'),
-  ];
-  const d=new Date(); d.setDate(d.getDate()-1); items[0].expiresAt=d.toISOString();
+  try{
+    const saved=localStorage.getItem('rw3');
+    if(saved!==null){
+      const parsed=JSON.parse(saved);
+      if(!Array.isArray(parsed))throw new Error('El respaldo existente no tiene el formato esperado');
+      // Preserve the original stored data verbatim. Do not silently overwrite bad entries.
+      items=parsed.filter(validItem);
+      if(parsed.length!==items.length)showToast('⚠️ Algunos registros no pudieron cargarse; exporta un respaldo');
+      return;
+    }
+  }catch(error){
+    console.error('No se pudieron leer los videos guardados',error);
+    showToast('⚠️ Error al leer datos locales; no se sobrescribirán');
+    storageReadFailed=true;
+  }
+  items=[]; // New users should not see invented saved videos.
+}
+let storageReadFailed=false;
+function exportBackup(){
+  try{
+    const existing=localStorage.getItem('rw3');
+    const data=existing===null?JSON.stringify(items):existing;
+    const blob=new Blob([data],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;link.download='rewatch-respaldo-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    showToast('📦 Respaldo exportado');
+  }catch(error){console.error('Error exportando respaldo',error);showToast('⚠️ No se pudo exportar');}
 }
 
 function counts(){ return{ all:items.filter(i=>!i.watched).length, high:items.filter(i=>i.priority==='high'&&!i.watched).length, medium:items.filter(i=>i.priority==='medium'&&!i.watched).length, low:items.filter(i=>i.priority==='low'&&!i.watched).length, expired:items.filter(i=>expired(i)&&!i.watched).length, done:items.filter(i=>i.watched).length }; }
@@ -543,9 +575,9 @@ function renderGrid(){
   renderSubtitle();
 }
 
-function toggleWatch(id){ items=items.map(i=>i.id===id?{...i,watched:!i.watched}:i); save();renderTabs();renderGrid(); }
-function deleteItem(id){ items=items.filter(i=>i.id!==id); save();renderTabs();renderGrid();showToast('🗑 Eliminado'); }
-function addItem(item){if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}items=[item,...items];save();renderTabs();renderGrid();showToast('✅ Video guardado');return true;}
+function toggleWatch(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de cambiar videos');return;}items=items.map(i=>i.id===id?{...i,watched:!i.watched}:i);save();renderTabs();renderGrid();}
+function deleteItem(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de eliminar');return;}items=items.filter(i=>i.id!==id);save();renderTabs();renderGrid();showToast('🗑 Eliminado');}
+function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escribir: error en datos guardados');return false;}if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}items=[item,...items];const ok=save();renderTabs();renderGrid();if(ok)showToast('✅ Video guardado');return ok;}
 
 let tt; function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2500); }
 
