@@ -44,6 +44,8 @@ jobs:
         run: |
           xcodebuild -list -project ios/App/App.xcodeproj
           grep -q 'ReWatchViewController' ios/App/App/CapacitorView.swift
+      - name: Run native Swift App Group queue tests
+        run: swift test
       - name: Build unsigned iOS Simulator app
         run: |
           xcodebuild -project ios/App/App.xcodeproj \
