@@ -165,3 +165,26 @@ test('global daily cap prevents any provider call beyond the configured attempt 
     assert.equal(db.state.dailyGlobal,1);
   }finally{global.fetch=previous;}
 });
+
+test('streamed request bodies above 65 KB stop with 413 before calling database or provider',async()=>{
+  const {default:handler}=await import(url);
+  const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'private',DB:dbMock()};
+  const huge='x'.repeat(66000);
+  const request=new Request(apiPath,{method:'POST',headers:{
+    Origin:ORIGIN,'Content-Type':'application/json',Authorization:'Bearer '+token
+  },body:JSON.stringify({...source,sourceText:huge})});
+  const result=await handler.fetch(request,env);
+  assert.equal(result.status,413);
+  assert.match((await result.json()).error,/demasiado grande/);
+  assert.equal(env.DB.state.dailyGlobal,0);
+});
+test('payload with malformed JSON gets 400 without charging a pilot attempt',async()=>{
+  const {default:handler}=await import(url);
+  const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'private',DB:dbMock()};
+  const request=new Request(apiPath,{method:'POST',headers:{
+    Origin:ORIGIN,'Content-Type':'application/json',Authorization:'Bearer '+token
+  },body:'{"sourceType":'});
+  const result=await handler.fetch(request,env);
+  assert.equal(result.status,400);
+  assert.equal(env.DB.state.dailyGlobal,0);
+});
