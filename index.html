@@ -631,14 +631,17 @@ function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escri
 
 let tt; function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2500); }
 
-function rmModal(){ document.querySelectorAll('.overlay').forEach(o=>o.remove()); }
+function rmModal(dismissNative=true){
+  document.querySelectorAll('.overlay').forEach(o=>o.remove());
+  if(dismissNative && window.ReWatchNativeInbox)window.ReWatchNativeInbox.dismissed();
+}
 
 function openShare(url='',title=''){
   shareStep=0; shareUrl=sharedUrl(url)||url;shareTitle=String(title||'').trim().slice(0,200);sharePri=null;renderShare();
 }
 
 function renderShare(){
-  rmModal();
+  rmModal(false);
   const ov=document.createElement('div'); ov.className='overlay'; ov.onclick=e=>{if(e.target===ov)rmModal();};
   const sh=document.createElement('div'); sh.className='sheet';
 
@@ -713,7 +716,10 @@ function saveModal(){
     const item=mkItem(shareUrl,sharePri,t?t.value.trim():'');
     item.category=normalizeCategory(document.getElementById('cf').value);
     item.reminderAt=reminderFromInput(document.getElementById('rf').value);
-    if(addItem(item))rmModal();
+    if(addItem(item)){
+      if(window.ReWatchNativeInbox)window.ReWatchNativeInbox.saved();
+      rmModal(false);
+    }
   }catch(error){showToast('⚠️ Revisa la fecha del recordatorio');}
 }
 
@@ -833,5 +839,6 @@ function init(){
 }
 init();
 </script>
+<script src="./scripts/native-inbox.js"></script>
 </body>
 </html>
