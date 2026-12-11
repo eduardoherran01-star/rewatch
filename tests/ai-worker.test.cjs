@@ -8,14 +8,19 @@ const token='abcdefghijklmnopqrstuvwxyz_123456';
 const source={sourceType:'user_transcript',sourceText:'La clase explica cómo organizar notas en cinco secciones, priorizar tareas y revisar cada semana. '.repeat(4),consent:true};
 const apiPath='https://pilot.example.workers.dev/v1/ai/summaries';
 
-function dbMock(accountLimit=2){
-  const state={used:0,updates:0,accountLimit};
+function dbMock(accountLimit=2,globalLimit=200){
+  const state={used:0,globalUsed:0,updates:0,accountLimit,globalLimit};
   return {
     state,
     prepare(sql){return {
       bind(...args){return {
         async first(){return sql.includes('SELECT monthly_limit') ? {monthly_limit:accountLimit}:null},
         async run(){
+          if(sql.startsWith('UPDATE pilot_global_usage SET used=used+1')){
+            if(state.globalUsed>=state.globalLimit)return {meta:{changes:0}};
+            state.globalUsed++;return {meta:{changes:1}};
+          }
+          if(sql.startsWith('UPDATE pilot_global_usage SET used=used-1'))state.globalUsed=Math.max(state.globalUsed-1,0);
           if(sql.startsWith('UPDATE pilot_usage SET used=used+1')){
             if(state.used>=state.accountLimit)return {meta:{changes:0}};
             state.used++; state.updates++;return {meta:{changes:1}};
@@ -75,6 +80,7 @@ test('valid pilot text produces structured output and consumes only one credit',
     assert.equal(data.summary.videoGrounded,true);
     assert.equal(data.summary.label,'Resumen basado en transcripción');
     assert.equal(db.state.used,1);
+    assert.equal(db.state.globalUsed,1);
   }finally{global.fetch=previous;}
 });
 test('quota blocks further requests, and model failure refunds the reserved credit',async()=>{
@@ -87,6 +93,7 @@ test('quota blocks further requests, and model failure refunds the reserved cred
     const failed=await handler.fetch(req(),env);
     assert.equal(failed.status,502);
     assert.equal(db.state.used,0);
+    assert.equal(db.state.globalUsed,0);
     global.fetch=async()=>new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
       mainIdea:'Resultado resumido',
       bullets:['Punto válido a partir de la fuente'],
@@ -94,5 +101,23 @@ test('quota blocks further requests, and model failure refunds the reserved cred
     })}]}]}),{status:200});
     assert.equal((await handler.fetch(req(),env)).status,200);
     assert.equal((await handler.fetch(req(),env)).status,429);
+  }finally{global.fetch=previous;}
+});
+
+test('overall monthly pilot cap blocks further AI requests across accounts',async()=>{
+  const {default:handler}=await import(url);
+  const previous=global.fetch;
+  const db=dbMock(20,1);
+  global.fetch=async()=>new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+    mainIdea:'Resumen verificado de la fuente',bullets:['Primera observación importante'],actions:[],limitations:'Solo el texto suministrado'
+  })}]}]}),{status:200});
+  try{
+    const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'private',DB:db,PILOT_GLOBAL_MONTHLY_LIMIT:'1'};
+    assert.equal((await handler.fetch(req(),env)).status,200);
+    const blocked=await handler.fetch(req(),env);
+    assert.equal(blocked.status,429);
+    assert.match((await blocked.json()).error,/global/);
+    assert.equal(db.state.used,1,'no additional per-user credit consumed');
+    assert.equal(db.state.globalUsed,1,'no additional global credit consumed');
   }finally{global.fetch=previous;}
 });
