@@ -394,41 +394,14 @@ textarea.txt-input { min-height:65px;resize:vertical; }
   <div id="header">
     <div class="header-row">
       <div class="brand-lockup">
-        <span class="brand-mark" aria-hidden="true">▶</span>
-        <div>
-          <div class="eyebrow">Tu videoteca personal</div>
-          <h1 class="logo">ReWatch<span style="color:#f2a2d3;-webkit-text-fill-color:#f2a2d3">.</span></h1>
-          <div class="subtitle" id="subtitle">Cargando...</div>
-        </div>
+        <span class="brand-mark" aria-hidden="true">↻</span>
+        <div><span class="eyebrow">SAVE THE GOOD STUFF</span><h1 class="logo">rewatch<span>.</span></h1></div>
       </div>
       <div class="header-actions">
-        <button class="header-export" title="Exportar respaldo de mis videos" aria-label="Exportar respaldo" onclick="exportBackup()">↓</button>
-        <button class="btn-add" aria-label="Guardar video" onclick="openShare()">+</button>
+        <button class="header-export" title="Descargar respaldo" aria-label="Descargar respaldo" onclick="exportBackup()">⇩</button>
+        <button class="btn-add" aria-label="Guardar enlace" onclick="openShare()">＋</button>
       </div>
     </div>
-    <div class="search-wrap">
-      <span class="search-icon" aria-hidden="true">⌕</span>
-      <input type="search" placeholder="Encuentra ese video que guardaste..." id="search-input" aria-label="Buscar videos" oninput="renderGrid()"/>
-    </div>
-    <section id="overview" aria-label="Resumen de tu biblioteca">
-      <div class="overview-intro">
-        <span class="overview-kicker">✦ Todo lo que te inspira, en un lugar</span>
-        <strong>Guárdalo ahora. <span style="color:#ffb6e4">Vuelve cuando quieras.</span></strong>
-        <p>Ideas, inspiración y videos favoritos, listos para redescubrir.</p>
-      </div>
-      <div class="overview-stat">
-        <span class="stat-icon" aria-hidden="true">▦</span>
-        <strong id="stat-pending">0</strong><small>Por ver</small>
-      </div>
-      <div class="overview-stat alert">
-        <span class="stat-icon" aria-hidden="true">◷</span>
-        <strong id="stat-due">0</strong><small>Por revisar</small>
-      </div>
-      <div class="overview-stat finished">
-        <span class="stat-icon" aria-hidden="true">✓</span>
-        <strong id="stat-done">0</strong><small>Vistos</small>
-      </div>
-    </section>
   </div>
 
   <div id="install-banner">
@@ -441,15 +414,48 @@ textarea.txt-input { min-height:65px;resize:vertical; }
     </div>
   </div>
 
-  <div id="platform-strip">
-    <span class="strip-label">GUARDAR DE:</span>
-  </div>
-
-  <div id="tabs"></div>
-  <div id="category-filter" aria-label="Filtrar por categoría"></div>
-
   <div id="content">
-    <div id="grid"></div>
+    <section id="overview" class="welcome" aria-label="Tu espacio ReWatch">
+      <div class="welcome-copy">
+        <p class="welcome-eyebrow">✳ TU ESPACIO DE IDEAS</p>
+        <h2>Todo lo que te<br><em>inspira,</em> aquí.</h2>
+        <p class="welcome-desc">Guarda esos videos que no quieres olvidar. Regrésales cuando tú decidas.</p>
+        <button class="hero-cta" type="button" onclick="openShare()">＋ Guardar un video <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="welcome-art" aria-hidden="true"><div class="art-sticker">SAVE<br>IT!</div><div class="art-ring ring-one"></div><div class="art-ring ring-two"></div><div class="art-play">▶</div><span class="art-spark">✦</span></div>
+    </section>
+    <div class="dashboard-strip">
+      <div class="dash-intro"><span>MI BIBLIOTECA</span><strong>Tu colección</strong><p id="subtitle">Cargando...</p></div>
+      <div class="dashboard-numbers">
+        <div class="dash-stat"><span class="dash-ico purple">▣</span><div><strong id="stat-pending">0</strong><small>Pendientes</small></div></div>
+        <div class="dash-stat"><span class="dash-ico orange">◷</span><div><strong id="stat-due">0</strong><small>Por revisar</small></div></div>
+        <div class="dash-stat"><span class="dash-ico green">✓</span><div><strong id="stat-done">0</strong><small>Ya vistos</small></div></div>
+      </div>
+    </div>
+
+    <section class="spotlight-area" aria-label="Siguiente video por ver">
+      <div class="section-heading"><div><span class="section-kicker">PICK OF THE DAY</span><h2>Para ver ahora <span>✳</span></h2></div></div>
+      <div id="spotlight"></div>
+    </section>
+
+    <section id="library-section" class="library-section" aria-label="Tu colección de videos">
+      <div class="section-heading collection-heading">
+        <div><span class="section-kicker">TODO EN UN SOLO LUGAR</span><h2>Tu biblioteca<span class="heading-dot">.</span></h2></div>
+        <span class="collection-symbol" aria-hidden="true">✺</span>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="search-input" placeholder="Busca un video, idea o categoría..." aria-label="Buscar videos guardados" oninput="renderGrid()"/>
+      </div>
+      <div id="tabs" aria-label="Filtrar por estado"></div>
+      <div id="category-filter" aria-label="Filtrar por categoría"></div>
+      <div id="grid"></div>
+    </section>
+
+    <section class="share-source">
+      <span>INSPIRACIÓN DE TODAS PARTES</span>
+      <div id="platform-strip"><span class="strip-label">GUARDAR DE</span></div>
+    </section>
   </div>
 
   <div id="bottom-nav">
@@ -612,12 +618,39 @@ function renderTabs(){
   });
 }
 
+function renderSpotlight(){
+  const holder=document.getElementById('spotlight');
+  if(!holder)return;
+  holder.replaceChildren();
+  const candidates=items.filter(i=>!i.watched);
+  candidates.sort((a,b)=>{
+    const score=i=>(reminderDue(i)?-5:0)+(expired(i)?-3:0)+({high:0,medium:1,low:2}[i.priority]||0);
+    return score(a)-score(b)||new Date(a.createdAt)-new Date(b.createdAt);
+  });
+  const item=candidates[0];
+  const wrapper=document.createElement('div');
+  wrapper.className='spotlight-card';
+  if(!item){
+    wrapper.innerHTML='<div class="spotlight-icon">✶</div><div class="spotlight-text"><span class="spotlight-label">TU PRÓXIMO DESCUBRIMIENTO</span><h3>Lo bueno merece una segunda mirada.</h3><p>Guarda tu primer enlace y lo tendrás aquí, listo para cuando quieras.</p></div><button type="button" class="spotlight-button">Guardar mi primer video ↗</button>';
+    wrapper.querySelector('button').onclick=()=>openShare();
+  }else{
+    const pm=PM[item.platform]||PM.other;
+    wrapper.innerHTML='<div class="spotlight-icon"></div><div class="spotlight-text"><span class="spotlight-label">EN TU LISTA · '+pm.label+'</span><h3></h3><p></p></div><button type="button" class="spotlight-button">Ver detalle ↗</button>';
+    wrapper.querySelector('.spotlight-icon').textContent=pm.icon;
+    wrapper.querySelector('h3').textContent=item.title;
+    wrapper.querySelector('p').textContent=reminderDue(item)?'🔔 Tienes un recordatorio pendiente':expired(item)?'Revisa este video vencido':item.category?'En '+item.category:'Guardado para ver después';
+    wrapper.querySelector('button').onclick=()=>openDetail(item.id);
+  }
+  holder.appendChild(wrapper);
+}
+
 function renderGrid(){
   const q=(document.getElementById('search-input').value||'').toLowerCase();
   const f=items.filter(i=>{
     const mt=tab==='all'?!i.watched:tab==='expired'?expired(i)&&!i.watched:tab==='done'?i.watched:i.priority===tab&&!i.watched;
     return mt&&(!categoryFilter||normalizeCategory(i.category)===categoryFilter)&&(!q||i.title.toLowerCase().includes(q)||i.platform.includes(q)||normalizeCategory(i.category).toLowerCase().includes(q)||(i.notes||'').toLowerCase().includes(q));
   });
+  renderSpotlight();
   const g=document.getElementById('grid'); g.innerHTML='';
   if(!f.length){
     const em={expired:'🎉',done:'📭',all:'✨'}; const mm={expired:'¡Sin vencidos!',done:'Nada visto aún',all:'Sin videos aquí'}; const sm={expired:'Estás al día',done:'Márcalos vistos desde las cards',all:'Pulsa + para guardar tu primer video'};
