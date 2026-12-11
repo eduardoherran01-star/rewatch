@@ -12,6 +12,7 @@ function json(data, status, origin) {
   } });
 }
 function currentMonth() { return new Date().toISOString().slice(0, 7); }
+function currentDay() { return new Date().toISOString().slice(0, 10); }
 
 function sourceFromBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || !SOURCES.has(body.sourceType)) throw new Error('Fuente no admitida');
@@ -34,11 +35,25 @@ async function digest(token) {
   return Array.from(new Uint8Array(hash), v => v.toString(16).padStart(2, '0')).join('');
 }
 
-async function reserveCredit(db, tokenHash, month, globalLimit) {
+async function reserveCredit(db, tokenHash, month, globalLimit, dailyUserAttempts, dailyGlobalAttempts) {
   const account = await db.prepare('SELECT monthly_limit FROM pilot_accounts WHERE token_hash=? AND active=1').bind(tokenHash).first();
   if (!account) return { allowed:false, reason:'unauthorized' };
   if (!Number.isSafeInteger(account.monthly_limit) || account.monthly_limit < 1) return { allowed:false, reason:'limit' };
   if (!Number.isSafeInteger(globalLimit) || globalLimit < 1 || globalLimit > 10000) return { allowed:false, reason:'configuration' };
+  if (!Number.isSafeInteger(dailyUserAttempts) || dailyUserAttempts < 1 || dailyUserAttempts > 100 ||
+      !Number.isSafeInteger(dailyGlobalAttempts) || dailyGlobalAttempts < 1 || dailyGlobalAttempts > 1000) return { allowed:false, reason:'configuration' };
+  // These counters are intentionally not refunded on provider errors; even failed calls
+  // may incur provider charges. Limit repeated failures independently of summary credits.
+  const day=currentDay();
+  await db.prepare('INSERT OR IGNORE INTO pilot_global_attempts (day, attempts) VALUES (?, 0)').bind(day).run();
+  const globalAttempt=await db.prepare('UPDATE pilot_global_attempts SET attempts=attempts+1 WHERE day=? AND attempts<?')
+    .bind(day,dailyGlobalAttempts).run();
+  if (globalAttempt.meta?.changes !== 1) return { allowed:false, reason:'daily_global_limit' };
+  await db.prepare('INSERT OR IGNORE INTO pilot_attempts (token_hash, day, attempts) VALUES (?, ?, 0)')
+    .bind(tokenHash,day).run();
+  const userAttempt=await db.prepare('UPDATE pilot_attempts SET attempts=attempts+1 WHERE token_hash=? AND day=? AND attempts<?')
+    .bind(tokenHash,day,dailyUserAttempts).run();
+  if (userAttempt.meta?.changes !== 1) return { allowed:false, reason:'daily_user_limit' };
   await db.prepare('INSERT OR IGNORE INTO pilot_global_usage (month, used) VALUES (?, 0)').bind(month).run();
   const overall = await db.prepare('UPDATE pilot_global_usage SET used=used+1 WHERE month=? AND used<?')
     .bind(month, globalLimit).run();
@@ -173,13 +188,21 @@ export default {
     const hash=await digest(match[1]);
     const month=currentMonth();
     let reservation;
-    try { reservation=await reserveCredit(env.DB,hash,month,Number(env.PILOT_GLOBAL_MONTHLY_LIMIT || 200)); }
+    try { reservation=await reserveCredit(
+        env.DB,hash,month,
+        Number(env.PILOT_GLOBAL_MONTHLY_LIMIT ?? 200),
+        Number(env.PILOT_DAILY_USER_ATTEMPTS ?? 8),
+        Number(env.PILOT_DAILY_GLOBAL_ATTEMPTS ?? 40)
+      ); }
     catch { return json({error:'No se pudo verificar el cupo'},503,approved); }
     if (!reservation.allowed) {
       const reason = reservation.reason;
       return json({error:reason==='unauthorized' ? 'Acceso no válido' : reason==='configuration' ?
         'Servicio de IA mal configurado' : reason==='global_limit' ?
-        'El piloto alcanzó su cupo mensual global' : 'Límite mensual alcanzado'},
+        'El piloto alcanzó su cupo mensual global' :
+        reason==='daily_global_limit' ? 'El piloto alcanzó su límite diario de solicitudes' :
+        reason==='daily_user_limit' ? 'Alcanzaste el límite diario de intentos de IA' :
+        'Límite mensual alcanzado'},
       reason==='unauthorized'?401:reason==='configuration'?503:429,approved);
     }
     try {
