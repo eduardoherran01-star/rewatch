@@ -9,7 +9,8 @@
     "mobile:sync": "npm run build:web && npx cap sync",
     "mobile:android": "npm run build:web && npx cap open android",
     "mobile:ios": "npm run build:web && npx cap open ios",
-    "native:android:install": "node scripts/setup-android.cjs"
+    "native:android:install": "node scripts/setup-android.cjs",
+    "ios:preview": "bash scripts/preview-ios.sh"
   },
   "dependencies": {
     "@capacitor/core": "^9.0.0",
