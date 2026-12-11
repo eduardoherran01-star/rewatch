@@ -51,6 +51,8 @@ jobs:
         run: |
           npx cap add ios --packagemanager SPM
           npx cap sync ios
+          npm install --no-save --no-package-lock sharp@0.34.5
+          node scripts/generate-ios-icon.cjs
           gem install xcodeproj --no-document
           ruby scripts/setup-ios.rb
           swift test
