@@ -8,6 +8,12 @@ body{background:#f6f5f0;font-family:'DM Sans',system-ui,sans-serif}
 .brand-lockup{gap:9px;align-items:center}
 .brand-mark{width:39px;height:39px;border-radius:13px;background:#17151e;color:#d5fb4f;font-size:31px;box-shadow:none;line-height:1}
 .brand-icon{display:block;flex:0 0 40px;width:40px;height:40px;object-fit:cover;border-radius:12px;box-shadow:0 3px 12px rgba(89,48,179,.19)}
+.brand-icon-wrap{position:relative;display:block;flex:0 0 40px;width:40px;height:40px}
+.pending-icon-badge:not([hidden]){position:absolute;top:-8px;right:-9px;min-width:20px;height:20px;padding:0 4px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:#e83050;border:2px solid #f6f5f0;color:#fff;font-size:10px;line-height:1;font-weight:900;box-shadow:0 2px 5px #311b3b26;pointer-events:none}
+.enable-app-badge:not([hidden]){border:1px solid #c5afea;border-radius:12px;background:#eee5ff;color:#5b36b4;padding:9px 10px;font:inherit;font-size:10px;line-height:1.2;font-weight:800;cursor:pointer;max-width:112px}
+.enable-app-badge:focus-visible{outline:3px solid #8a58eb;outline-offset:2px}
+@media(max-width:410px){.enable-app-badge:not([hidden]){max-width:76px;font-size:9px;padding:7px 5px}}
+
 .logo{font-size:27px;letter-spacing:-1.7px;font-weight:900;background:none;-webkit-background-clip:initial;background-clip:initial;-webkit-text-fill-color:#19191d;color:#19191d;line-height:1}
 .logo span{-webkit-text-fill-color:#7f59fb!important;color:#7f59fb!important}
 .eyebrow{font-size:8px;color:#77757e;letter-spacing:1.8px;font-weight:900;margin-bottom:3px;display:block}
