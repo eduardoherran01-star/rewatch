@@ -400,6 +400,8 @@ textarea.txt-input { min-height:65px;resize:vertical; }
       </div>
       <div class="header-actions">
         <button class="header-export" title="Descargar respaldo" aria-label="Descargar respaldo" onclick="exportBackup()">⇩</button>
+        <button class="header-export" title="Importar respaldo" aria-label="Importar respaldo" onclick="document.getElementById('rw-backup-file').click()">⇧</button>
+        <input id="rw-backup-file" type="file" accept=".json,application/json" hidden onchange="importBackupFile(this.files&&this.files[0]);this.value='';"/>
         <button class="btn-add" aria-label="Guardar enlace" onclick="openShare()">＋</button>
       </div>
     </div>
@@ -562,6 +564,46 @@ function exportBackup(){
     setTimeout(()=>URL.revokeObjectURL(url),1000);
     showToast('📦 Respaldo exportado');
   }catch(error){console.error('Error exportando respaldo',error);showToast('⚠️ No se pudo exportar');}
+}
+
+// Import user-owned JSON backups on a new domain without erasing current links.
+// Preserve existing items on validation/storage failures. New backups must be arrays.
+function prepareBackupImport(raw,existing=items){
+  if(!Array.isArray(raw) || raw.length>2500)throw new Error('El archivo no contiene una biblioteca válida');
+  if(!raw.every(validItem))throw new Error('El respaldo contiene registros no válidos');
+  const merged=existing.slice(),urls=new Set(existing.map(i=>normalUrl(i.url)));
+  let added=0,skipped=0;
+  for(const item of raw){
+    if(item.title.length>300 || item.platform.length>60)throw new Error('Un registro excede el tamaño permitido');
+    const canonical=normalUrl(item.url);
+    if(!canonical)throw new Error('El respaldo contiene enlaces inválidos');
+    if(urls.has(canonical)){skipped++;continue;}
+    urls.add(canonical);
+    const newItem={...item};
+    if(merged.some(i=>String(i.id)===String(newItem.id)))newItem.id='import_'+Date.now()+'_'+added;
+    merged.push(newItem);
+    added++;
+  }
+  return {merged,added,skipped};
+}
+async function importBackupFile(file){
+  if(!file)return;
+  if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de importar');return;}
+  if(file.size>2*1024*1024){showToast('⚠️ El respaldo excede 2 MB');return;}
+  try{
+    const raw=JSON.parse(await file.text());
+    const {merged,added,skipped}=prepareBackupImport(raw);
+    if(!added){showToast('Los enlaces ya estaban guardados');return;}
+    if(!window.confirm('Importar '+added+' enlaces nuevos sin borrar los existentes?'))return;
+    const previous=items;
+    items=merged;
+    if(!save()){items=previous;return;}
+    renderTabs();renderCategories();renderGrid();
+    showToast('✅ '+added+' enlaces importados'+(skipped?' · '+skipped+' duplicados omitidos':''));
+  }catch(error){
+    console.warn('Respaldo no importado',error);
+    showToast('⚠️ Archivo de respaldo inválido');
+  }
 }
 
 function normalizeCategory(value){return String(value??'').trim().replace(/\s+/g,' ').slice(0,40);}
