@@ -125,3 +125,33 @@ test('dashboard updates visible counts without writing to storage',()=>{
     assert.equal(byId.get('stat-done').textContent,1);
   }finally{sandbox.document=oldDoc;}
 });
+
+test('Studio homepage uses a different editorial structure with a featured section and library',()=>{
+  for(const id of ['overview','spotlight','library-section','grid','search-input','stat-pending','stat-due','stat-done']){
+    assert.ok(html.includes('id="'+id+'"'),'Missing '+id);
+  }
+  assert.match(html,/studio\.css\?v=2/);
+  assert.match(html,/REWATCH · STUDIO 2\.0/);
+  const css=fs.readFileSync(require('node:path').join(__dirname,'..','styles','studio.css'),'utf8');
+  for(const rule of ['.welcome','.spotlight-card','.card-thumb','.dashboard-strip','@media(max-width:720px)']){
+    assert.ok(css.includes(rule),'Missing '+rule);
+  }
+});
+test('featured item is selected from saved links; empty library receives an action',()=>{
+  const card={children:[],appendChild(child){this.children.push(child);},replaceChildren(){this.children=[];}};
+  const originalDoc=sandbox.document;
+  function fakeElement(){return {className:'',innerHTML:'',textContent:'',children:[],onclick:null,appendChild(child){this.children.push(child)},querySelector(selector){
+    const el={textContent:'',onclick:null};
+    if(selector==='button')return this.button||(this.button=el);
+    return el;
+  }}}
+  sandbox.document={getElementById(id){return id==='spotlight'?card:null;},createElement:fakeElement};
+  try{
+    vm.runInContext('items=[];renderSpotlight()',sandbox);
+    assert.equal(card.children.length,1);
+    assert.match(card.children[0].innerHTML,/primer enlace/);
+    vm.runInContext("items=[mkItem('https://youtu.be/studio','high','Estudiar')];renderSpotlight()",sandbox);
+    assert.equal(card.children.length,1);
+    assert.match(card.children[0].innerHTML,/spotlight-text/);
+  }finally{sandbox.document=originalDoc;}
+});
