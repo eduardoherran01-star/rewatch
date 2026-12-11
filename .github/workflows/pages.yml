@@ -4,6 +4,7 @@ on:
     branches: [development]
     paths:
       - 'index.html'
+      - 'pro.html'
       - 'styles/**'
       - 'scripts/**'
       - 'sw.js'
