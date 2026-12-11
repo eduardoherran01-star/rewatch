@@ -6,6 +6,51 @@
 - `.github/workflows/ios-simulator.yml` prepara una app iOS de simulador usando Capacitor 9 y Swift Package Manager; compila sin firmar ni incluir todavía el target Share Extension. Un simulador NO produce un IPA instalable en un iPhone real.
 - El bundle identifier propuesto de la app es `com.rewatch.app`; antes del alta final se debe confirmar que esté disponible y sea el identificador comercial deseado.
 
+## Prueba gratuita en tu propio iPhone con una Mac
+
+**Estado verificado:** GitHub Actions run 48719419775 generó con éxito una app iOS para el simulador de Xcode 27, usando Capacitor 9 y Swift Package Manager. Este artefacto no se instala en un iPhone físico; el proceso siguiente lo compila y firma localmente.
+
+**Sin pagar Apple Developer:** Apple permite iniciar sesión con una Apple Account personal y usar el equipo `Personal Team` para instalar y probar apps personales desde Xcode. Los perfiles gratuitos caducan periódicamente (normalmente a los 7 días); tendrás que volver a iniciar la aplicación desde Xcode para renovar la firma. Las capacidades de App Groups/Share Extensions pueden requerir la membresía de pago.
+
+### 1. Preparación en Mac
+
+Instalar Xcode 27 o posterior desde la App Store; abrirlo una vez para completar licencias/componentes. Instalar Node.js 24 o posterior desde nodejs.org. También se necesita Git, disponible mediante Xcode Command Line Tools.
+
+En la app **Terminal** de la Mac:
+
+```bash
+git clone https://github.com/eduardoherran01-star/rewatch.git
+cd rewatch
+git switch development
+npm run ios:preview
+```
+
+El comando `npm run ios:preview` ejecuta automáticamente: comprobar la versión de Node/Xcode; instalar las dependencias; ejecutar tests; construir la versión web; generar la plataforma iOS si no existe; sincronizar y abrir Xcode.
+
+Si el repositorio ya está descargado, en su carpeta ejecuta `git switch development && git pull && npm run ios:preview`. No ejecutes `git clone` dentro de una copia existente.
+
+### 2. Firma gratuita en Xcode
+
+1. En **Xcode → Settings → Accounts**, agregar la Apple Account personal. Sin membresía aparecerá como **Personal Team**.
+2. Seleccionar el proyecto azul `App` en el navegador izquierdo y el target **App**.
+3. Ir a **Signing & Capabilities**; activar **Automatically manage signing** y seleccionar tu **Personal Team**.
+4. Si el identificador `com.rewatch.app` no es aceptado, asignar un identificador único de prueba (por ejemplo, uno derivado de un dominio bajo tu control); no cambiar sin razón el identificador final de producción.
+5. Conectar el iPhone a la Mac con cable, desbloquearlo y elegir **Confiar en este ordenador** si aparece.
+6. En el selector de destino de Xcode, elegir tu iPhone (no un simulador). Para el primer arranque iOS puede pedir habilitar **Developer Mode** en Ajustes → Privacidad y seguridad → Modo de desarrollador, y reiniciar el teléfono.
+7. Presionar el botón **Run ▶** de Xcode. Si iOS solicita confiar en el desarrollador, seguir las indicaciones del teléfono.
+8. Abrir **ReWatch** desde su propio icono. Verificar guardar, editar, prioridades y persistencia local. Para introducir un video, copiar el enlace y pegarlo dentro de la app.
+
+### Límites de la prueba gratuita
+
+- La **app principal** está lista para probarse así. **No** hemos integrado ni compilado aún la Share Extension iOS ni App Groups; no esperes que ReWatch aparezca en el menú Compartir de Instagram o TikTok.
+- La app instalada por Xcode utiliza su propio almacenamiento WebView; la biblioteca local de Safari no se transfiere automáticamente.
+- No es una distribución TestFlight; tampoco permite compartir instaladores públicos.
+- Si eliges otro Bundle Identifier, Xcode puede tratar la instalación como una app distinta, con datos locales independientes.
+- No compartas contraseñas, Apple Account ni certificados de firma.
+
+Referencia oficial: https://developer.apple.com/help/account/basics/about-your-developer-account/ y https://capacitorjs.com/docs/getting-started/environment-setup
+
+---
 ## 1. Crear o revisar Apple Developer Program
 1. Abrir https://developer.apple.com/programs/enroll/ con tu Apple Account.
 2. Elegir inscripción como persona física o como organización. Como persona física Apple muestra el nombre legal del titular como vendedor en App Store; como organización requiere la información y verificaciones correspondientes.
@@ -48,7 +93,7 @@ En Xcode:
 5. Tras completar requisitos legales/de privacidad, enviar la versión de producción a App Review.
 
 ## Pendiente de validar
-- Compilación de simulador iOS en GitHub Actions con Xcode 27.
+- Compilación de simulador iOS con Xcode 27: **aprobada** en GitHub Actions run 48719419775. Falta compilación y firma local en el iPhone.
 - Integración y compilación de Share Extension en proyecto Xcode final.
 - Firma real y acceso a equipo Developer y a App Store Connect.
 - Pruebas físicas del menú Compartir y persistencia en iOS.
