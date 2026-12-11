@@ -109,6 +109,19 @@ test('Aurora theme is linked and dashboard landmarks remain available',()=>{
     assert.ok(css.includes(selector),'missing theme rule: '+selector);
   }
 });
+test('new ReWatch icon is wired to the header, install icon and PWA manifest',()=>{
+  const manifest=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','manifest.webmanifest'),'utf8'));
+  const image=require('node:path').join(__dirname,'..','icons','rewatch-social.png');
+  assert.ok(fs.existsSync(image),'The selected ReWatch artwork must exist');
+  const png=fs.readFileSync(image);
+  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.ok(manifest.icons.some(icon=>icon.src==='./icons/rewatch-social.png' && icon.type==='image/png'));
+  assert.match(html,/class="brand-icon" src="\.\/icons\/rewatch-social\.png\?v=2"/);
+  assert.match(html,/rel="apple-touch-icon" href="\.\/icons\/rewatch-social\.png\?v=2"/);
+  const build=fs.readFileSync(require('node:path').join(__dirname,'..','scripts','build-web.cjs'),'utf8');
+  assert.match(build,/'icons\/rewatch-social\.png'/);
+});
+
 test('dashboard updates visible counts without writing to storage',()=>{
   const byId=new Map();
   for(const id of ['subtitle','stat-pending','stat-due','stat-done']){
@@ -130,7 +143,7 @@ test('Studio homepage uses a different editorial structure with a featured secti
   for(const id of ['overview','spotlight','library-section','grid','search-input','stat-pending','stat-due','stat-done']){
     assert.ok(html.includes('id="'+id+'"'),'Missing '+id);
   }
-  assert.match(html,/studio\.css\?v=2/);
+  assert.match(html,/studio\.css\?v=3/);
   assert.match(html,/REWATCH · STUDIO 2\.0/);
   const css=fs.readFileSync(require('node:path').join(__dirname,'..','styles','studio.css'),'utf8');
   for(const rule of ['.welcome','.spotlight-card','.card-thumb','.dashboard-strip','@media(max-width:720px)']){
