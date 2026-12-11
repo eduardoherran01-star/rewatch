@@ -2,6 +2,7 @@ package com.rewatch.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import androidx.activity.EdgeToEdge;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -19,6 +20,7 @@ public class MainActivity extends BridgeActivity {
             setIntent(new Intent(Intent.ACTION_MAIN));
         }
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
     }
 
     @Override
