@@ -70,6 +70,12 @@ El 11 de diciembre de 2026, **la ejecución 48723724015 finalizó correctamente*
 
 **Falta comprobar físicamente:** aparecer como destino de Compartir, recibir un enlace desde una red social y persistirlo con los App Groups firmados mediante Apple Developer.
 
+## Robustez del enlace recibido de otras aplicaciones
+
+La extensión iOS extrae ahora la primera URL web válida del texto que recibe, mediante `native/ios/Shared/ReWatchShareLink.swift`, **antes de enviarla a la cola nativa**. Esto permite procesar enlaces rodeados de texto de Instagram, TikTok o YouTube, incluyendo mensajes largos, sin truncar la URL por cortar primero la descripción.
+
+`tests/ios-native/ReWatchShareQueueTests.swift` incluye casos de formatos de enlace, texto sin URL, datos de usuario/contraseña en la URL y descripciones largas. La integración de la clase en ambos targets se realiza en `scripts/setup-ios.rb`. Estas pruebas no simulan la aplicación real de Instagram/TikTok ni sustituyen una prueba física del menú Compartir.
+
 ## Integración automatizada de Compartir (preparación en GitHub)
 
 Ahora existe `scripts/setup-ios.rb`, que agrega al proyecto de Capacitor 9 una **Share Extension** y su integración nativa. El script:
