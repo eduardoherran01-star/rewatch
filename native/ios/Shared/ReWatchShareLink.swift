@@ -4,7 +4,7 @@ import Foundation
 enum ReWatchShareLink {
     static func extract(from text: String) -> String? {
         guard !text.isEmpty else { return nil }
-        let expression = try! NSRegularExpression(pattern: #"https?://[^\s<>"\u0027]+"#, options: [.caseInsensitive])
+        let expression = try! NSRegularExpression(pattern: #"https?://[^\s<>"']+"#, options: [.caseInsensitive])
         let ns = text as NSString
         for match in expression.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             var candidate = ns.substring(with: match.range)
