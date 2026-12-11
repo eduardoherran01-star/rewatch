@@ -2,8 +2,8 @@
 
 ## Estado del proyecto
 - La versión web Studio 2.0 funciona sin instalación nativa en Safari mediante GitHub Pages.
-- El código base Swift de ReWatchInbox y la extensión de Compartir está en `native/ios/`; **no está integrado todavía en un proyecto Xcode firmado**.
-- `.github/workflows/ios-simulator.yml` prepara una app iOS de simulador usando Capacitor 9 y Swift Package Manager; compila sin firmar ni incluir todavía el target Share Extension. Un simulador NO produce un IPA instalable en un iPhone real.
+- El plugin ReWatchInbox y la extensión Compartir están integrados y compilados en un proyecto iOS de simulador **sin firmar**. La firma de distribución todavía no se ha realizado.
+- `.github/workflows/ios-simulator.yml` genera, compila e instala la app con Share Extension en un simulador iOS, sin Apple Developer. Este artefacto NO es un IPA instalable en un iPhone real.
 - El bundle identifier propuesto de la app es `com.rewatch.app`; antes del alta final se debe confirmar que esté disponible y sea el identificador comercial deseado.
 
 ## Prueba gratuita en tu propio iPhone con una Mac
@@ -42,7 +42,7 @@ Si el repositorio ya está descargado, en su carpeta ejecuta `git switch develop
 
 ### Límites de la prueba gratuita
 
-- La **app principal** está lista para probarse así. **No** hemos integrado ni compilado aún la Share Extension iOS ni App Groups; no esperes que ReWatch aparezca en el menú Compartir de Instagram o TikTok.
+- La app principal y la Share Extension ya compilan juntas, pero usar la extensión en un iPhone físico requiere firma y capacidades App Groups correctas; esta prueba con cuenta gratuita no valida el menú Compartir real.
 - La app instalada por Xcode utiliza su propio almacenamiento WebView; la biblioteca local de Safari no se transfiere automáticamente.
 - No es una distribución TestFlight; tampoco permite compartir instaladores públicos.
 - Si eliges otro Bundle Identifier, Xcode puede tratar la instalación como una app distinta, con datos locales independientes.
@@ -59,6 +59,16 @@ El 11 de diciembre de 2026, **la ejecución 48723724015 finalizó correctamente*
 - Artefacto: `rewatch-ios-simulator`, 1.6 MB aprox., expira el 18 de diciembre de 2026.
 - **No es un IPA instalable en iPhone ni está firmado**. Tampoco se ha probado en dispositivo real el menú Compartir.
 - Próxima etapa técnica: pruebas funcionales de recepción/cola mediante simulador o pruebas instrumentadas; revisión de bundle ID, iconos y metadatos; posteriormente firma y TestFlight si se contrata Apple Developer.
+
+## Pruebas del intercambio nativo de enlaces
+
+- El proyecto usa un único archivo `native/ios/Shared/ReWatchShareQueue.swift` **compilado dentro de ambos targets**, App y ShareExtension. La extensión escribe el enlace y el plugin de la app lo lee y confirma mediante el mismo App Group.
+- El paquete `Package.swift` permite ejecutar en macOS los tests de la cola real con `swift test`: almacenamiento compartido, FIFO, límite de 30 enlaces, título/texto truncados y confirmación explícita.
+- `tests/native-inbox.test.cjs` valida el comportamiento del puente JavaScript: confirmación, cancelación, duplicados, segundo plano y reintentos.
+- Los tests de Swift usan un grupo de UserDefaults temporal aislado, **no** el grupo de Apple firmado. Por eso las pruebas son una verificación del código nativo, no una validación de los entitlements de producción.
+- La prueba de simulador anterior `48725768204` instaló, lanzó la app y tomó una captura. No reprodujo interacciones reales en Instagram/TikTok.
+
+**Falta comprobar físicamente:** aparecer como destino de Compartir, recibir un enlace desde una red social y persistirlo con los App Groups firmados mediante Apple Developer.
 
 ## Integración automatizada de Compartir (preparación en GitHub)
 
@@ -102,8 +112,8 @@ El proyecto iOS nativo `ios/` está excluido en el .gitignore actual. Se debe de
 En Xcode:
 1. Seleccionar el target `App`, marcar **Automatically manage signing**, elegir el Team de Apple Developer y configurar Bundle Identifier.
 2. Añadir App Groups `group.com.rewatch.app` en el target `App`, siempre que Apple lo permita para el equipo.
-3. Agregar `native/ios/App/ReWatchInboxPlugin.swift` y `native/ios/App/ReWatchViewController.swift` al target principal y configurar `ReWatchViewController` en el storyboard. Validar en simulador.
-4. Crear target Share Extension, añadir `native/ios/ShareExtension/ShareViewController.swift` y su Info.plist; configurar bundle ID único (p. ej. `com.rewatch.app.share`, sujeto a disponibilidad) y App Groups idéntico. No asumir que el código Swift/plantillas están validados hasta compilar ambos targets.
+3. Ejecutar `gem install xcodeproj --no-document && ruby scripts/setup-ios.rb` para integrar automáticamente el plugin Swift y `ReWatchViewController` con la entrada SwiftUI `CapacitorView.swift`.
+4. El mismo script crea el target Share Extension (`com.rewatch.app.share`) con Info.plist y entitlements `group.com.rewatch.app`; comprobar que ambos identificadores y App Groups puedan firmarse por tu equipo de Apple Developer.
 5. Instalar en iPhone físico, probar Compartir desde YouTube, Instagram y TikTok (según enlaces ofrecidos por cada app) y confirmar almacenamiento/cola de enlaces.
 
 ## 4. TestFlight y App Store
