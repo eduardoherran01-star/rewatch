@@ -208,3 +208,39 @@ test('backup importer rejects malformed and unsafe entries without modifying ori
   }],[original]),/tamaño permitido/);
   assert.equal(original.title,'Original');
 });
+
+test('Home Screen badge counts links not opened yet, independently from watched status',()=>{
+  vm.runInContext("items=[mkItem('https://youtu.be/unopened','low','Primero'),{...mkItem('https://youtu.be/opened','medium','Segundo'),openedAt:'2026-12-11T10:00:00.000Z'},{...mkItem('https://youtu.be/watched','high','Tercero'),watched:true}]",sandbox);
+  assert.equal(sandbox.pendingOpenCount(),1);
+  assert.equal(vm.runInContext("counts().all",sandbox),2,'The existing watched filter is unchanged');
+});
+
+test('opening a link updates the pending icon count but does not incorrectly mark it watched',()=>{
+  const doc=sandbox.document;
+  const bag=new Map();
+  for(const id of ['subtitle','stat-pending','stat-due','stat-done'])bag.set(id,{textContent:''});
+  const oldBadge=sandbox.window.ReWatchBadge;
+  const calls=[];
+  sandbox.document={getElementById(id){return bag.get(id)||null}};
+  sandbox.window.ReWatchBadge={sync(n){calls.push(n)}};
+  try{
+    vm.runInContext("items=[mkItem('https://youtu.be/touch','medium','Abrir')];storageReadFailed=false",sandbox);
+    const id=vm.runInContext('items[0].id',sandbox);
+    assert.equal(sandbox.pendingOpenCount(),1);
+    assert.equal(sandbox.markOpened(id),true);
+    assert.equal(sandbox.pendingOpenCount(),0);
+    assert.equal(vm.runInContext('items[0].watched',sandbox),false);
+    assert.ok(vm.runInContext('Date.parse(items[0].openedAt)>0',sandbox));
+    assert.equal(bag.get('stat-pending').textContent,1);
+    assert.deepEqual(calls,[0]);
+    assert.equal(sandbox.markOpened(id),true);
+    assert.deepEqual(calls,[0],'reopening the same link does not change the badge again');
+  }finally{sandbox.document=doc;sandbox.window.ReWatchBadge=oldBadge;}
+});
+
+test('old saved videos without openedAt remain valid, malformed openedAt is rejected',()=>{
+  const item=sandbox.mkItem('https://youtu.be/legacy-open','low','Antiguo');
+  assert.equal(sandbox.validItem(item),true);
+  assert.equal(sandbox.validItem({...item,openedAt:'2026-12-11T10:00:00.000Z'}),true);
+  assert.equal(sandbox.validItem({...item,openedAt:'not-a-date'}),false);
+});
