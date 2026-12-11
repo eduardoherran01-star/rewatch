@@ -173,3 +173,25 @@ test('failed device storage does not retain a falsely saved shared link in memor
     sandbox.document=originalDoc;
   }
 });
+
+test('backup import merges valid links without deleting existing items',()=>{
+  const original=sandbox.mkItem('https://youtu.be/existing','medium','Existente');
+  const incoming=sandbox.mkItem('https://vm.tiktok.com/new','low','Nuevo');
+  const duplicate={...original,id:123456};
+  vm.runInContext("items=[]",sandbox);
+  const result=sandbox.prepareBackupImport([incoming,duplicate],[original]);
+  assert.equal(result.added,1);
+  assert.equal(result.skipped,1);
+  assert.equal(result.merged.length,2);
+  assert.equal(result.merged[0].title,'Existente');
+  assert.equal(result.merged[1].title,'Nuevo');
+});
+test('backup importer rejects malformed and unsafe entries without modifying originals',()=>{
+  const original=sandbox.mkItem('https://youtu.be/original','high','Original');
+  assert.throws(()=>sandbox.prepareBackupImport({items:[original]},[original]),/biblioteca válida/);
+  assert.throws(()=>sandbox.prepareBackupImport([{...original,url:'javascript:alert(1)'}],[original]),/no válidos/);
+  assert.throws(()=>sandbox.prepareBackupImport([{
+    ...original,title:'x'.repeat(301)
+  }],[original]),/tamaño permitido/);
+  assert.equal(original.title,'Original');
+});
