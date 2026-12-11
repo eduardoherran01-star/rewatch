@@ -6,7 +6,7 @@ workers_dev = true
 # CHANGE after deploy/migration; do not leave the original Pages origin enabled after switching domains.
 [vars]
 ALLOWED_ORIGIN = "https://eduardoherran01-star.github.io"
-OPENAI_MODEL = "gpt-4.1-mini"
+OPENAI_MODEL = "gpt-5.4-mini"
 
 [[d1_databases]]
 binding = "DB"
