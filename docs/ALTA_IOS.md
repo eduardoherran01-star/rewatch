@@ -51,6 +51,18 @@ Si el repositorio ya está descargado, en su carpeta ejecuta `git switch develop
 Referencia oficial: https://developer.apple.com/help/account/basics/about-your-developer-account/ y https://capacitorjs.com/docs/getting-started/environment-setup
 
 ---
+## Integración automatizada de Compartir (preparación en GitHub)
+
+Ahora existe `scripts/setup-ios.rb`, que agrega al proyecto de Capacitor 9 una **Share Extension** y su integración nativa. El script:
+- copia y registra `ReWatchInboxPlugin.swift` y `ReWatchViewController.swift` en la app;
+- usa la entrada SwiftUI `CapacitorView.swift` para cargar `ReWatchViewController` (Capacitor 9 ya no usa `Main.storyboard`);
+- crea el target `ShareExtension`, añade `ShareViewController.swift`, configura `Info.plist`, crea la dependencia y embebe el `.appex`;
+- agrega los archivos de derechos App Groups a ambos targets.
+
+El flujo `.github/workflows/ios-simulator.yml` ejecuta este paso automáticamente y compila **sin firma** en la nube. La verificación final de compilación, permisos App Groups con cuenta Developer y pruebas físicas de Compartir sigue siendo necesaria. Ni un build de simulador ni el `.app` resultante constituyen una IPA para instalar directamente en un iPhone.
+
+**El Apple Developer Program sigue sin contratarse.** Hasta distribuir la versión nativa, sigue utilizando la web desde Safari.
+
 ## 1. Crear o revisar Apple Developer Program
 1. Abrir https://developer.apple.com/programs/enroll/ con tu Apple Account.
 2. Elegir inscripción como persona física o como organización. Como persona física Apple muestra el nombre legal del titular como vendedor en App Store; como organización requiere la información y verificaciones correspondientes.
@@ -94,7 +106,7 @@ En Xcode:
 
 ## Pendiente de validar
 - Compilación de simulador iOS con Xcode 27: **aprobada** en GitHub Actions run 48719419775. Falta compilación y firma local en el iPhone.
-- Integración y compilación de Share Extension en proyecto Xcode final.
+- La generación e inclusión de la Share Extension se automatizó en el proyecto Xcode; falta confirmar la compilación completa y firmarla/probarla en dispositivo real.
 - Firma real y acceso a equipo Developer y a App Store Connect.
 - Pruebas físicas del menú Compartir y persistencia en iOS.
 - Notificaciones locales reales, sincronización y publicación pública.
