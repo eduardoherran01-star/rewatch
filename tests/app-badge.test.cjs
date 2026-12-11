@@ -79,7 +79,7 @@ test('high counts show 99+ locally while system receives the exact count',async(
 test('app integrates the status into existing pending video count and published output',()=>{
   assert.match(html, /id="pending-icon-badge"/);
   assert.match(html, /id="enable-app-badge"/);
-  assert.match(html, /window.ReWatchBadge.sync\(c.all\)/);
+  assert.match(html, /window.ReWatchBadge.sync\(pendingOpenCount\(\)\)/);
   assert.match(html, /window.ReWatchBadge.setup\(\)/);
   assert.match(html, /scripts\/app-badge\.js/);
   assert.match(build, /'scripts\/app-badge\.js'/);
