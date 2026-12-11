@@ -11,16 +11,14 @@ public class ReWatchInboxPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "ack", returnType: CAPPluginReturnPromise)
     ]
 
-    private let suite = "group.com.rewatch.app"
-    private let key = "rewatch.pendingShares"
+    private let inbox = ReWatchShareQueue()
 
     @objc public func getPending(_ call: CAPPluginCall) {
-        guard let shared = UserDefaults(suiteName: suite) else {
+        guard inbox.isAvailable else {
             call.reject("Falta habilitar App Groups en el target principal")
             return
         }
-        let pending = shared.array(forKey: key) as? [[String: String]] ?? []
-        if let first = pending.first {
+        if let first = inbox.peek() {
             call.resolve(["share": first])
         } else {
             call.resolve(["share": NSNull()])
@@ -32,17 +30,14 @@ public class ReWatchInboxPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("id requerido")
             return
         }
-        guard let shared = UserDefaults(suiteName: suite) else {
+        guard inbox.isAvailable else {
             call.reject("Falta habilitar App Groups en el target principal")
             return
         }
-        var pending = shared.array(forKey: key) as? [[String: String]] ?? []
-        guard pending.first?["id"] == id else {
+        guard inbox.acknowledge(id: id) else {
             call.reject("No coincide el primer elemento pendiente")
             return
         }
-        pending.removeFirst()
-        shared.set(pending, forKey: key)
         call.resolve()
     }
 }
