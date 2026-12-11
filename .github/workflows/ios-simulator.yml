@@ -1,0 +1,54 @@
+name: iOS simulator build
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - 'index.html'
+      - 'styles/**'
+      - 'scripts/**'
+      - 'native/ios/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - '.github/workflows/ios-simulator.yml'
+permissions:
+  contents: read
+jobs:
+  ios-simulator:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Inspect Xcode
+        run: xcodebuild -version
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify web tests
+        run: npm test
+      - name: Build web assets
+        run: npm run build:web
+      - name: Generate iOS project with Swift Package Manager
+        run: npx cap add ios --packagemanager SPM
+      - name: Sync iOS
+        run: npx cap sync ios
+      - name: Build unsigned iOS Simulator app
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Archive simulator build for internal inspection
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rewatch-ios-simulator
+          path: build/ios/Build/Products/Debug-iphonesimulator/App.app
+          if-no-files-found: error
+          retention-days: 7
