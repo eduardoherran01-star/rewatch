@@ -138,5 +138,5 @@ jobs:
         if: always()
         shell: bash
         run: |
-          rm -rf "$RUNNER_TEMP/rewatch-sign" "$HOME/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8"
           security delete-keychain "$RUNNER_TEMP/rewatch-sign/build.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/rewatch-sign" "$HOME/.appstoreconnect/private_keys/AuthKey_${APPSTORE_KEY_ID}.p8"
