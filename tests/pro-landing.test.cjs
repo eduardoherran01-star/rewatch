@@ -15,7 +15,7 @@ test('commercial page only advertises legitimate source-grounded AI summaries',(
   assert.match(landing,/transcripción que tengas permiso de procesar/);
   assert.match(landing,/Vista conceptual · no resultado de IA real/);
   assert.match(landing,/No procede de un video de terceros/);
-  assert.match(landing,/no garantiza acceso automático a sus transcripciones/);
+  assert.match(landing,/ni garantiza acceso automático a sus transcripciones/);
 });
 test('the build publishes the premium landing as static marketing content without payments',()=>{
   assert.match(build,/'pro.html'/);
