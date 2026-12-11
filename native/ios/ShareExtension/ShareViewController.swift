@@ -70,12 +70,11 @@ final class ShareViewController: UIViewController {
     }
 
     private func accept(_ text: String?) {
-        guard let text = text, !text.isEmpty,
-              text.range(of: #"https?://[^\s<>"']+"#, options: .regularExpression) != nil else {
+        guard let text, let link = ReWatchShareLink.extract(from: text) else {
             status.text = "No se encontró una URL web en el contenido compartido."
             return
         }
-        sharedText = String(text.prefix(4096))
+        sharedText = link
         status.text = "Enlace detectado. Confirma para guardarlo en ReWatch."
         button.isEnabled = true
     }
