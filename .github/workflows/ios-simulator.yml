@@ -52,6 +52,16 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/ios \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Smoke test app launch in iPhone simulator
+        run: bash scripts/ios-simulator-smoke.sh
+      - name: Upload iOS smoke screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rewatch-ios-smoke-screenshot
+          path: build/ios/smoke/rewatch-launch.png
+          if-no-files-found: warn
+          retention-days: 7
       - name: Archive simulator build for internal inspection
         if: success()
         uses: actions/upload-artifact@v4
