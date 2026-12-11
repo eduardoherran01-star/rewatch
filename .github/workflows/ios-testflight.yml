@@ -111,19 +111,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ruby -rplist -e '
-            options = {
-              "method" => "app-store-connect",
-              "destination" => "export",
-              "signingStyle" => "manual",
-              "teamID" => ENV.fetch("IOS_TEAM_ID"),
-              "provisioningProfiles" => {
-                "com.rewatch.app" => ENV.fetch("IOS_APP_PROFILE_NAME"),
-                "com.rewatch.app.share" => ENV.fetch("IOS_SHARE_PROFILE_NAME")
-              }
-            }
-            File.write(ARGV[0], options.to_plist)
-          ' "$RUNNER_TEMP/rewatch-export.plist"
+          python3 -c 'import os, plistlib, sys; options = {"method": "app-store-connect", "destination": "export", "signingStyle": "manual", "teamID": os.environ["IOS_TEAM_ID"], "provisioningProfiles": {"com.rewatch.app": os.environ["IOS_APP_PROFILE_NAME"], "com.rewatch.app.share": os.environ["IOS_SHARE_PROFILE_NAME"]}}; plistlib.dump(options, open(sys.argv[1], "wb"))' "$RUNNER_TEMP/rewatch-export.plist"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/ReWatch.xcarchive" \
             -exportPath "$RUNNER_TEMP/rewatch-ipa" \
