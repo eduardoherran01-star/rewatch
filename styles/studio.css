@@ -7,6 +7,7 @@ body{background:#f6f5f0;font-family:'DM Sans',system-ui,sans-serif}
 .header-row{margin:0;align-items:center}
 .brand-lockup{gap:9px;align-items:center}
 .brand-mark{width:39px;height:39px;border-radius:13px;background:#17151e;color:#d5fb4f;font-size:31px;box-shadow:none;line-height:1}
+.brand-icon{display:block;flex:0 0 40px;width:40px;height:40px;object-fit:cover;border-radius:12px;box-shadow:0 3px 12px rgba(89,48,179,.19)}
 .logo{font-size:27px;letter-spacing:-1.7px;font-weight:900;background:none;-webkit-background-clip:initial;background-clip:initial;-webkit-text-fill-color:#19191d;color:#19191d;line-height:1}
 .logo span{-webkit-text-fill-color:#7f59fb!important;color:#7f59fb!important}
 .eyebrow{font-size:8px;color:#77757e;letter-spacing:1.8px;font-weight:900;margin-bottom:3px;display:block}
