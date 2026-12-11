@@ -155,3 +155,21 @@ test('featured item is selected from saved links; empty library receives an acti
     assert.match(card.children[0].innerHTML,/spotlight-text/);
   }finally{sandbox.document=originalDoc;}
 });
+
+test('failed device storage does not retain a falsely saved shared link in memory',()=>{
+  const originalSet=sandbox.localStorage.setItem;
+  const originalDoc=sandbox.document;
+  try{
+    const toast={textContent:'',classList:{add(){},remove(){}}};
+    sandbox.document={getElementById(id){return id==='toast'?toast:null;}};
+    sandbox.localStorage.setItem=()=>{throw new Error('simulated storage full');};
+    vm.runInContext('items=[];storageReadFailed=false',sandbox);
+    const item=sandbox.mkItem('https://youtu.be/storage-error','high','Reintentar');
+    assert.equal(sandbox.addItem(item),false);
+    assert.equal(vm.runInContext('items.length',sandbox),0);
+    assert.equal(sandbox.alreadySaved(item.url),false);
+  }finally{
+    sandbox.localStorage.setItem=originalSet;
+    sandbox.document=originalDoc;
+  }
+});
