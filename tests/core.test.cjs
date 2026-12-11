@@ -76,3 +76,25 @@ test('legacy items without category, notes, or reminder remain valid',()=>{
   assert.equal(sandbox.validItem({...legacy,reminderAt:'tomorrow'}),false);
   assert.equal(sandbox.validItem({...legacy,category:42}),false);
 });
+
+test('incoming share URLs may contain a caption and trailing punctuation',()=>{
+  assert.equal(sandbox.sharedUrl('Mira este video: https://www.instagram.com/reel/abc123/?utm_source=copy_link'),
+    'https://www.instagram.com/reel/abc123/?utm_source=copy_link');
+  assert.equal(sandbox.sharedUrl('https://youtu.be/123'), 'https://youtu.be/123');
+  assert.equal(sandbox.sharedUrl('Un enlace (https://vm.tiktok.com/abc123).'),'https://vm.tiktok.com/abc123');
+  assert.equal(sandbox.sharedUrl('texto sin enlace'),null);
+  assert.equal(sandbox.sharedUrl('javascript:alert(1)'),null);
+});
+test('PWA declares share target accepting text and URLs',()=>{
+  const manifest=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','manifest.webmanifest'),'utf8'));
+  assert.equal(manifest.share_target.method,'GET');
+  assert.equal(manifest.share_target.params.url,'url');
+  assert.equal(manifest.share_target.params.text,'text');
+  assert.equal(manifest.share_target.params.title,'title');
+  assert.equal(manifest.display,'standalone');
+});
+test('Capacitor points at generated web output',()=>{
+  const config=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','capacitor.config.json'),'utf8'));
+  assert.equal(config.webDir,'www');
+  assert.equal(config.appName,'ReWatch');
+});
