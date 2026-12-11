@@ -12,6 +12,7 @@ on:
       - 'manifest.webmanifest'
       - 'sw.js'
       - 'icons/**'
+      - 'styles/**'
       - '.github/workflows/android-debug.yml'
 
 permissions:
