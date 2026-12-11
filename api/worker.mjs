@@ -14,6 +14,33 @@ function json(data, status, origin) {
 function currentMonth() { return new Date().toISOString().slice(0, 7); }
 function currentDay() { return new Date().toISOString().slice(0, 10); }
 
+async function readJsonWithLimit(request, maxBytes) {
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error('JSON inválido');
+  let size = 0;
+  const fragments = [];
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) throw new Error('Solicitud demasiado grande');
+      fragments.push(value);
+    }
+  } finally {
+    // Stop consuming bytes when the payload exceeds the limit.
+    reader.cancel().catch(() => {});
+  }
+  const joined = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of fragments) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try { return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(joined)); }
+  catch { throw new Error('JSON inválido'); }
+}
+
 function sourceFromBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || !SOURCES.has(body.sourceType)) throw new Error('Fuente no admitida');
   if (body.consent !== true) throw new Error('Confirma que tienes permiso para procesar este texto con IA');
@@ -178,11 +205,8 @@ export default {
     const match=/^Bearer ([A-Za-z0-9_-]{32,128})$/.exec(header);
     if (!match) return json({error:'Acceso de piloto requerido'},401,approved);
     let body;
-    try {
-      const text=await request.text();
-      if (text.length>MAX_REQUEST_BYTES) return json({error:'Solicitud demasiado grande'},413,approved);
-      body=JSON.parse(text);
-    } catch { return json({error:'JSON inválido'},400,approved); }
+    try { body=await readJsonWithLimit(request,MAX_REQUEST_BYTES); }
+    catch(error) {return json({error:error.message},error.message==='Solicitud demasiado grande'?413:400,approved);}
     let source;
     try { source=sourceFromBody(body); } catch(e) {return json({error:e.message},422,approved);}
     const hash=await digest(match[1]);
