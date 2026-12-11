@@ -36,6 +36,14 @@ jobs:
         run: npx cap add ios --packagemanager SPM
       - name: Sync iOS
         run: npx cap sync ios
+      - name: Install Xcode project tools
+        run: gem install xcodeproj --no-document
+      - name: Integrate Share Extension and native inbox
+        run: ruby scripts/setup-ios.rb
+      - name: Verify native extension target
+        run: |
+          xcodebuild -list -project ios/App/App.xcodeproj
+          grep -q 'ReWatchViewController' ios/App/App/Base.lproj/Main.storyboard
       - name: Build unsigned iOS Simulator app
         run: |
           xcodebuild -project ios/App/App.xcodeproj \
