@@ -40,7 +40,7 @@ Hacer privada la **fuente de desarrollo** y los activos no distribuidos, mantene
 - [x] Visibilidad **pública** comprobada (11/12/2026).
 - [x] Plan de monetización y limitaciones de transcripción documentados.
 - [ ] Preparar alojamiento público de solo artefactos y un dominio aprobado.
-- [ ] Verificar importación/exportación al cambiar el origen.
+- [x] Importación y exportación agregadas al código; pruebas automáticas de combinación sin pérdida aprobadas (GitHub run 48731715842).\n- [ ] Verificar manualmente en iPhone la importación y exportación tras cambiar de dominio; la migración de origen aún no se realizó.
 - [ ] Auditoría de secreto/historia y de licencias de dependencias.
 - [ ] Completar búsqueda IMPI exacta + fonética y seleccionar clases adecuadas.
 - [ ] Registro de fuente ante INDAUTOR, si es viable y con titular confirmado.
