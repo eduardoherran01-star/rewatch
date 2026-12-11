@@ -53,3 +53,26 @@ test('first-time users start with no invented videos',()=>{
   assert.equal(vm.runInContext("items.length",sandbox),0);
   assert.equal(vm.runInContext("storageReadFailed",sandbox),false);
 });
+
+test('categories normalize whitespace and prevent HTML injection in suggestions',()=>{
+  assert.equal(sandbox.normalizeCategory('  Ideas   de negocio  '),'Ideas de negocio');
+  vm.runInContext("items=[{...mkItem('https://youtu.be/one','high','Uno'),category:'<script>alert(1)</script>'}]",sandbox);
+  assert.ok(sandbox.categoryOptions().includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+});
+test('reminders are stored as ISO timestamps and respect watched state',()=>{
+  const stamp=sandbox.reminderFromInput('2026-12-11T09:30');
+  assert.equal(new Date(stamp).getTime(),new Date('2026-12-11T09:30').getTime());
+  assert.equal(sandbox.reminderFromInput(''),null);
+  assert.throws(()=>sandbox.reminderFromInput('not-a-date'));
+  const item={...sandbox.mkItem('https://youtu.be/notice','low','Recordar'),reminderAt:'2020-01-01T00:00:00.000Z'};
+  assert.equal(sandbox.reminderDue(item,Date.parse('2020-01-02T00:00:00.000Z')),true);
+  item.watched=true;
+  assert.equal(sandbox.reminderDue(item,Date.parse('2020-01-02T00:00:00.000Z')),false);
+});
+test('legacy items without category, notes, or reminder remain valid',()=>{
+  const legacy=sandbox.mkItem('https://www.instagram.com/reel/legacy','medium','Antiguo');
+  delete legacy.category;delete legacy.notes;delete legacy.reminderAt;
+  assert.equal(sandbox.validItem(legacy),true);
+  assert.equal(sandbox.validItem({...legacy,reminderAt:'tomorrow'}),false);
+  assert.equal(sandbox.validItem({...legacy,category:42}),false);
+});
