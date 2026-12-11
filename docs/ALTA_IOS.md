@@ -51,6 +51,15 @@ Si el repositorio ya está descargado, en su carpeta ejecuta `git switch develop
 Referencia oficial: https://developer.apple.com/help/account/basics/about-your-developer-account/ y https://capacitorjs.com/docs/getting-started/environment-setup
 
 ---
+## Resultado confirmado: iOS nativo compila en GitHub Actions
+
+El 11 de diciembre de 2026, **la ejecución 48723724015 finalizó correctamente**: generación Capacitor 9 con Swift Package Manager, integración del plugin nativo, target Share Extension, incrustación de la extensión en la app y compilación completa de simulador con Xcode 27.
+
+- Evidencia: https://github.com/eduardoherran01-star/rewatch/actions/runs/48723724015
+- Artefacto: `rewatch-ios-simulator`, 1.6 MB aprox., expira el 18 de diciembre de 2026.
+- **No es un IPA instalable en iPhone ni está firmado**. Tampoco se ha probado en dispositivo real el menú Compartir.
+- Próxima etapa técnica: pruebas funcionales de recepción/cola mediante simulador o pruebas instrumentadas; revisión de bundle ID, iconos y metadatos; posteriormente firma y TestFlight si se contrata Apple Developer.
+
 ## Integración automatizada de Compartir (preparación en GitHub)
 
 Ahora existe `scripts/setup-ios.rb`, que agrega al proyecto de Capacitor 9 una **Share Extension** y su integración nativa. El script:
@@ -59,7 +68,7 @@ Ahora existe `scripts/setup-ios.rb`, que agrega al proyecto de Capacitor 9 una *
 - crea el target `ShareExtension`, añade `ShareViewController.swift`, configura `Info.plist`, crea la dependencia y embebe el `.appex`;
 - agrega los archivos de derechos App Groups a ambos targets.
 
-El flujo `.github/workflows/ios-simulator.yml` ejecuta este paso automáticamente y compila **sin firma** en la nube. La verificación final de compilación, permisos App Groups con cuenta Developer y pruebas físicas de Compartir sigue siendo necesaria. Ni un build de simulador ni el `.app` resultante constituyen una IPA para instalar directamente en un iPhone.
+El flujo `.github/workflows/ios-simulator.yml` ejecuta este paso automáticamente y compila **sin firma** en la nube. La compilación completa de simulador ya está verificada; la firma con cuenta Developer y las pruebas físicas de Compartir siguen siendo necesarias. Ni un build de simulador ni el `.app` resultante constituyen una IPA para instalar directamente en un iPhone.
 
 **El Apple Developer Program sigue sin contratarse.** Hasta distribuir la versión nativa, sigue utilizando la web desde Safari.
 
@@ -106,7 +115,7 @@ En Xcode:
 
 ## Pendiente de validar
 - Compilación de simulador iOS con Xcode 27: **aprobada** en GitHub Actions run 48719419775. Falta compilación y firma local en el iPhone.
-- La generación e inclusión de la Share Extension se automatizó en el proyecto Xcode; falta confirmar la compilación completa y firmarla/probarla en dispositivo real.
+- La generación, inclusión y compilación de la Share Extension están verificadas en el simulador; falta firmarla y probarla en dispositivo real.
 - Firma real y acceso a equipo Developer y a App Store Connect.
 - Pruebas físicas del menú Compartir y persistencia en iOS.
 - Notificaciones locales reales, sincronización y publicación pública.
