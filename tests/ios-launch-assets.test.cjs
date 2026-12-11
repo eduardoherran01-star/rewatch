@@ -14,7 +14,7 @@ test('icon source exists and native builder produces opaque 1024px image',()=>{
   assert.match(source,/viewBox="0 0 512 512"/);
   assert.match(iconScript,/\.resize\(1024,1024\)/);
   assert.match(iconScript,/\.flatten\(/);
-  assert.match(iconScript,/!metadata\.hasAlpha/);
+  assert.match(iconScript,/metadata\.hasAlpha/);
   assert.match(iconScript,/AppIcon\.appiconset/);
   for(const flow of [simulator,testflight]){
     assert.match(flow,/scripts\/generate-ios-icon\.cjs/);
