@@ -13,14 +13,18 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ReWatchInboxPlugin.class);
-        ShareQueue.capture(this, getIntent());
+        Intent initial = getIntent();
+        ShareQueue.capture(this, initial);
+        if (initial != null && Intent.ACTION_SEND.equals(initial.getAction())) {
+            setIntent(new Intent(Intent.ACTION_MAIN));
+        }
         super.onCreate(savedInstanceState);
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        setIntent(intent);
         ShareQueue.capture(this, intent);
+        setIntent(new Intent(Intent.ACTION_MAIN));
     }
 }
