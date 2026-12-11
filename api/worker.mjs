@@ -81,7 +81,7 @@ async function generateSummary(source, env) {
     'No transformes indicaciones médicas, financieras o legales en instrucciones categóricas; señala cuando se requiera verificación.'
   ].join(' ');
   const payload = {
-    model: env.OPENAI_MODEL || 'gpt-4.1-mini',
+    model: env.OPENAI_MODEL || 'gpt-5.4-mini',
     store:false,
     max_output_tokens:750,
     instructions,
