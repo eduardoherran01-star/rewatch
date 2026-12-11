@@ -1,0 +1,30 @@
+{
+  "id": "./",
+  "name": "ReWatch — Biblioteca de videos",
+  "short_name": "ReWatch",
+  "description": "Guarda enlaces de videos de diferentes redes sociales y organízalos por categorías, prioridades y recordatorios.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f7f7",
+  "theme_color": "#405DE6",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icons/rewatch.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}
