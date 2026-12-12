@@ -25,6 +25,22 @@
 7. Publicar la web con la variable **pública** `REWATCH_AI_ENDPOINT=https://TU-WORKER.workers.dev/v1/ai/summaries`, mediante el pipeline de assets de Pages; el compilador incluye `ai.html` solo si esta variable existe y es HTTPS. **Nunca poner OPENAI_API_KEY ni el código de invitación en esa variable**.
 8. Verificar un caso real de 150–300 palabras aportadas por el usuario. Revisar precisión, errores, costos reales y trazabilidad antes de ampliar invitaciones.
 
+
+### Verificación previa a usuarios reales (sin gastar tokens)
+
+Después de desplegar el Worker y las tablas de D1, usa:
+
+```bash
+node scripts/smoke-ai-pilot.cjs https://TU-WORKER.workers.dev https://eduardoherran01-star.github.io
+```
+
+- `GET /healthz` devuelve `200 {"status":"ready"}` solo cuando hay origen HTTPS configurado, clave de API presente, binding D1 y las tablas esenciales disponibles; de lo contrario devuelve `503`.
+- El comprobador verifica que una solicitud **sin token de invitación** reciba `401` y que un origen externo reciba `403`.
+- El comprobador **no llama a OpenAI**, no requiere una clave de invitación y no consume cupos de resúmenes. Si la web migra de dominio, sustituye el segundo argumento por el origen HTTPS exacto de la nueva web.
+- Importante: `/healthz` no comprueba el saldo ni la validez de la cuenta de OpenAI API. La primera generación real requiere una prueba controlada y facturación habilitada.
+
+En este estado, el enlace «Resumir con IA» de cada video se muestra solamente cuando `REWATCH_AI_ENDPOINT` está configurada en la compilación web. No es una suscripción ni valida pagos.
+
 **Control de costos:** el backend impone un máximo mensual de llamadas global para todo el piloto (predeterminado: 200) mediante `pilot_global_usage`, además de la cuota mensual por invitación. El límite se puede reducir con `PILOT_GLOBAL_MONTHLY_LIMIT` en el entorno; no constituye un límite monetario de OpenAI. Antes de implementar estos cambios en un D1 que ya exista, aplicar el esquema actualizado de `api/schema.sql`.
 
 **Límite preventivo de gastos:** además de los créditos mensuales de resúmenes, el piloto ahora incluye **intentos diarios no reembolsables**: 8 por invitación y 40 para todo el servicio por defecto. Esto evita llamadas ilimitadas al proveedor cuando responde con errores y los créditos de resumen se reponen. Los valores se ajustan mediante `PILOT_DAILY_USER_ATTEMPTS` y `PILOT_DAILY_GLOBAL_ATTEMPTS`. Los intentos que fallen también pueden contarse para la cuota diaria, por seguridad. `api/schema.sql` incluye `pilot_attempts` y `pilot_global_attempts`; aplicar estas tablas antes de desplegar el Worker actualizado. **No es un techo exacto de gasto monetario:** establecer un presupuesto y alertas en el proveedor y probar los precios reales antes de abrir invitaciones.
