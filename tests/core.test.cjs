@@ -281,3 +281,34 @@ test('ReWatch Pro preview is not presented as functioning checkout or automatic 
   assert.match(html,/un enlace por sí solo no permite analizar todo el video/i);
   assert.match(html,/Sincronización/);
 });
+
+test('AI beta is available only after HTTPS backend endpoint has been configured',()=>{
+  const initial=sandbox.window.REWATCH_AI_ENDPOINT;
+  const oldDoc=sandbox.document;
+  const cta={hidden:false};
+  sandbox.document={getElementById(id){return id==='pro-ai-try'?cta:null;}};
+  try{
+    sandbox.window.REWATCH_AI_ENDPOINT='';
+    assert.equal(sandbox.aiPilotEnabled(),false);
+    sandbox.showAiPilotAccess();
+    assert.equal(cta.hidden,true);
+    sandbox.window.REWATCH_AI_ENDPOINT='https://rewatch.example.workers.dev/v1/ai/summaries';
+    assert.equal(sandbox.aiPilotEnabled(),true);
+    sandbox.showAiPilotAccess();
+    assert.equal(cta.hidden,false);
+    assert.equal(sandbox.aiPilotLink('https://youtu.be/video?a=1'),'./ai.html?url=https%3A%2F%2Fyoutu.be%2Fvideo%3Fa%3D1');
+    assert.equal(sandbox.aiPilotLink('javascript:alert(1)'),'./ai.html');
+  }finally{
+    sandbox.window.REWATCH_AI_ENDPOINT=initial;
+    sandbox.document=oldDoc;
+  }
+});
+test('AI pilot links use safe URL only; never contain transcript or invite code',()=>{
+  assert.match(html,/src="\.\/scripts\/ai-config\.js"/);
+  assert.match(html,/id="pro-ai-try"[^>]*hidden/);
+  assert.match(html,/aiPilotEnabled\(\)\?/);
+  const pilot=fs.readFileSync(require('node:path').join(__dirname,'..','pilot','ai.html'),'utf8');
+  assert.match(pilot,/new URLSearchParams\(window.location.search\).get\('url'\)/);
+  assert.match(pilot,/window.history.replaceState/);
+  assert.doesNotMatch(html,/OPENAI_API_KEY|sk-proj-/);
+});
