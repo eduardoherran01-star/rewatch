@@ -13,6 +13,7 @@ function dbMock(accountLimit=2,globalLimit=200){
   return {
     state,
     prepare(sql){return {
+      async first(){return null},
       bind(...args){return {
         async first(){return sql.includes('SELECT monthly_limit') ? {monthly_limit:accountLimit}:null},
         async run(){
