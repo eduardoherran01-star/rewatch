@@ -195,6 +195,12 @@ export default {
       }});
     }
     const url=new URL(request.url);
+    // Readiness check does not call the AI provider, consume credits or expose secrets.
+    if (url.pathname === '/healthz') {
+      if (request.method !== 'GET') return json({error:'Método no permitido'},405,approved);
+      const ready=Boolean(env.DB && env.OPENAI_API_KEY && expected && expected.startsWith('https://'));
+      return json({status:ready?'ready':'not_configured'},ready?200:503,approved);
+    }
     if (url.pathname !== '/v1/ai/summaries') return json({error:'No encontrado'},404,approved);
     if (request.method !== 'POST') return json({error:'Método no permitido'},405,approved);
     if (!approved) return json({error:'Origen no autorizado'},403,'');
