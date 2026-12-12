@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 'use strict';
 // No paid AI call, no API key and no invite code required.
-// Usage: node scripts/smoke-ai-pilot.cjs https://example.workers.dev
+// Usage: node scripts/smoke-ai-pilot.cjs https://example.workers.dev https://your-web.example
 const raw=process.argv[2]||'';
+const allowedWebOrigin=process.argv[3]||'https://eduardoherran01-star.github.io';
+try{
+  const v=new URL(allowedWebOrigin);
+  if(v.origin!==allowedWebOrigin||v.protocol!=='https:')throw Error('bad origin');
+}catch{console.error('El segundo argumento debe ser el origen HTTPS exacto de la web.');process.exit(2);}
 let origin;
 try{
   const url=new URL(raw);
@@ -11,7 +16,7 @@ try{
     throw new Error('Invalid Worker origin');
   origin=url.origin;
 }catch{
-  console.error('Uso: node scripts/smoke-ai-pilot.cjs https://TU-WORKER.workers.dev');
+  console.error('Uso: node scripts/smoke-ai-pilot.cjs https://TU-WORKER.workers.dev https://TU-WEB.example');
   process.exit(2);
 }
 async function smoke(){
@@ -21,7 +26,7 @@ async function smoke(){
   if(health.status!==200||data.status!=='ready')throw Error('Backend no preparado: HTTP '+health.status+' / '+data.status);
   // Unauthorized request must be rejected *before* calling OpenAI or reserving credits.
   const noToken=await fetch(origin+'/v1/ai/summaries',{
-    method:'POST',headers:{Origin:'https://eduardoherran01-star.github.io','Content-Type':'application/json'},
+    method:'POST',headers:{Origin:allowedWebOrigin,'Content-Type':'application/json'},
     body:JSON.stringify({sourceType:'user_notes',sourceText:'Prueba pública sin token. '.repeat(5),consent:true}),
     signal:AbortSignal.timeout(12000),redirect:'error'
   });
