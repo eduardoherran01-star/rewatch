@@ -1,0 +1,80 @@
+name: iOS simulator build
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - 'index.html'
+      - 'styles/**'
+      - 'scripts/**'
+      - 'native/ios/**'
+      - 'tests/ios-native/**'
+      - 'Package.swift'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - '.github/workflows/ios-simulator.yml'
+permissions:
+  contents: read
+jobs:
+  ios-simulator:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Inspect Xcode
+        run: xcodebuild -version
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify web tests
+        run: npm test
+      - name: Build web assets
+        run: npm run build:web
+      - name: Generate iOS project with Swift Package Manager
+        run: npx cap add ios --packagemanager SPM
+      - name: Sync iOS
+        run: npx cap sync ios
+      - name: Generate iOS icon from ReWatch branding
+        run: |
+          npm install --no-save --no-package-lock sharp@0.34.5
+          node scripts/generate-ios-icon.cjs
+      - name: Install Xcode project tools
+        run: gem install xcodeproj --no-document
+      - name: Integrate Share Extension and native inbox
+        run: ruby scripts/setup-ios.rb
+      - name: Verify native extension target
+        run: |
+          xcodebuild -list -project ios/App/App.xcodeproj
+          grep -q 'ReWatchViewController' ios/App/App/CapacitorView.swift
+      - name: Run native Swift App Group queue tests
+        run: swift test
+      - name: Build unsigned iOS Simulator app
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Smoke test app launch in iPhone simulator
+        run: bash scripts/ios-simulator-smoke.sh
+      - name: Upload iOS smoke screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rewatch-ios-smoke-screenshot
+          path: build/ios/smoke/rewatch-launch.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Archive simulator build for internal inspection
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rewatch-ios-simulator
+          path: build/ios/Build/Products/Debug-iphonesimulator/App.app
+          if-no-files-found: error
+          retention-days: 7

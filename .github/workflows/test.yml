@@ -1,0 +1,33 @@
+name: ReWatch checks
+on:
+  push:
+    branches: [development]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm test
+      - run: npm run build:web
+      - run: node -e "const fs=require('fs');for(const path of ['www/index.html','www/manifest.webmanifest','www/sw.js','www/icons/rewatch.svg','www/scripts/native-inbox.js','www/styles/aurora.css','www/styles/studio.css'])if(!fs.existsSync(path))throw new Error(path+' missing')"
+      - name: Verify distributable contains only public assets
+        run: |
+          test -f www/index.html
+          test -f www/pro.html
+          test ! -d www/api
+          test ! -d www/docs
+          test ! -f www/ai.html
+          ! find www -type f \( -name '*.p8' -o -name '*.p12' -o -name '.env*' -o -name '*.mobileprovision' \) | grep .
+      - name: Upload Cloudflare-ready static site (public browser assets only)
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rewatch-cloudflare-static
+          path: www/
+          retention-days: 7
+          if-no-files-found: error

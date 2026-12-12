@@ -6,9 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="ReWatch"/>
-<meta name="theme-color" content="#ffffff"/>
+<meta name="theme-color" content="#141629"/>
 <title>ReWatch</title>
-<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23405DE6'/><text y='.9em' font-size='64' x='16'>▶️</text></svg>"/>
+<link rel="manifest" href="./manifest.webmanifest"/>
+<meta name="description" content="Organiza videos de redes sociales por prioridad, categoría y recordatorios."/>
+<link rel="icon" type="image/png" href="./icons/rewatch-social.png?v=2"/>
+<link rel="apple-touch-icon" href="./icons/rewatch-social.png?v=2"/>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap');
 
@@ -132,6 +135,14 @@ body { overflow: hidden; }
   overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
 }
 #tabs::-webkit-scrollbar { display: none; }
+#category-filter { display:flex;gap:8px;padding:4px 16px 10px;overflow-x:auto;scrollbar-width:none;flex-shrink:0; }
+.category-chip { border:1px solid var(--border);background:var(--surface);border-radius:18px;padding:7px 12px;font-size:11px;font-weight:700;color:#777;white-space:nowrap;cursor:pointer;font-family:inherit; }
+.category-chip.active { border-color:#405DE6;color:#405DE6;background:#eef2ff; }
+.card-category { font-size:10px;color:#605fc1;font-weight:700;margin-bottom:6px; }
+.reminder-due { color:#c2410c;font-weight:800; }
+.field-hint { color:#888;font-size:11px;line-height:1.45;margin:-10px 0 14px; }
+textarea.txt-input { min-height:65px;resize:vertical; }
+
 
 .tab {
   flex-shrink: 0; padding: 7px 14px; border-radius: 20px;
@@ -377,20 +388,28 @@ body { overflow: hidden; }
 @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes fadeIn  { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 </style>
+<link rel="stylesheet" href="./styles/aurora.css"/>
+<link rel="stylesheet" href="./styles/studio.css?v=6"/>
 </head>
 <body>
 <div id="app">
   <div id="header">
     <div class="header-row">
-      <div>
-        <div class="logo">ReWatch</div>
-        <div class="subtitle" id="subtitle">Cargando...</div>
+      <div class="brand-lockup">
+        <span class="brand-icon-wrap" aria-hidden="true">
+          <img class="brand-icon" src="./icons/rewatch-social.png?v=2" width="40" height="40" alt=""/>
+          <span id="pending-icon-badge" class="pending-icon-badge" hidden></span>
+        </span>
+        <div><span class="eyebrow">REWATCH · STUDIO 2.0</span><h1 class="logo">rewatch<span>.</span></h1></div>
       </div>
-      <button class="btn-add" onclick="openShare()">+</button>
-    </div>
-    <div class="search-wrap">
-      <span style="color:#ccc;font-size:15px">🔍</span>
-      <input type="search" placeholder="Buscar videos guardados..." id="search-input" oninput="renderGrid()"/>
+      <div class="header-actions">
+        <button class="header-upgrade" type="button" onclick="openProOffer()" aria-label="Conoce ReWatch Pro, funciones en desarrollo">✦ <span>Pro</span></button>
+        <button id="enable-app-badge" class="enable-app-badge" type="button" hidden title="Mostrar el número de videos por abrir sobre el icono instalado de ReWatch; requiere permitir notificaciones">Activar contador</button>
+        <button class="header-export" title="Descargar respaldo" aria-label="Descargar respaldo" onclick="exportBackup()">⇩</button>
+        <button class="header-export" title="Importar respaldo" aria-label="Importar respaldo" onclick="document.getElementById('rw-backup-file').click()">⇧</button>
+        <input id="rw-backup-file" type="file" accept=".json,application/json" hidden onchange="importBackupFile(this.files&&this.files[0]);this.value='';"/>
+        <button class="btn-add" aria-label="Guardar enlace" onclick="openShare()">＋</button>
+      </div>
     </div>
   </div>
 
@@ -404,14 +423,61 @@ body { overflow: hidden; }
     </div>
   </div>
 
-  <div id="platform-strip">
-    <span class="strip-label">GUARDAR DE:</span>
-  </div>
-
-  <div id="tabs"></div>
-
   <div id="content">
-    <div id="grid"></div>
+    <section id="overview" class="welcome" aria-label="Tu espacio ReWatch">
+      <div class="welcome-copy">
+        <p class="welcome-eyebrow">✳ TU ESPACIO DE IDEAS</p>
+        <h2>Todo lo que te<br><em>inspira,</em> aquí.</h2>
+        <p class="welcome-desc">Guarda esos videos que no quieres olvidar. Regrésales cuando tú decidas.</p>
+        <button class="hero-cta" type="button" onclick="openShare()">＋ Guardar un video <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="welcome-art" aria-hidden="true"><div class="art-sticker">SAVE<br>IT!</div><div class="art-ring ring-one"></div><div class="art-ring ring-two"></div><div class="art-play">▶</div><span class="art-spark">✦</span></div>
+    </section>
+    <div class="dashboard-strip">
+      <div class="dash-intro"><span>MI BIBLIOTECA</span><strong>Tu colección</strong><p id="subtitle">Cargando...</p></div>
+      <div class="dashboard-numbers">
+        <div class="dash-stat"><span class="dash-ico purple">▣</span><div><strong id="stat-pending">0</strong><small>Pendientes</small></div></div>
+        <div class="dash-stat"><span class="dash-ico orange">◷</span><div><strong id="stat-due">0</strong><small>Por revisar</small></div></div>
+        <div class="dash-stat"><span class="dash-ico green">✓</span><div><strong id="stat-done">0</strong><small>Ya vistos</small></div></div>
+      </div>
+    </div>
+
+    <section id="upgrade-offer" class="upgrade-offer" aria-label="Descubre ReWatch Pro">
+      <div class="upgrade-copy">
+        <span class="upgrade-eyebrow">✦ PRÓXIMAMENTE · REWATCH PRO</span>
+        <h2>De guardar videos a <em>aprovechar sus ideas.</em></h2>
+        <p>Resúmenes con IA, pasos accionables y herramientas para encontrar lo que importa. Descubre las funciones que estamos desarrollando.</p>
+        <button type="button" class="upgrade-discover" onclick="openProOffer()">Explorar ReWatch Pro <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="upgrade-visual" aria-hidden="true">
+        <span class="upgrade-visual-tag">REWATCH AI</span>
+        <div class="upgrade-visual-card"><span>✦ RESUMEN</span><strong>Las ideas, claras.</strong><small>01 Idea central<br>02 Puntos clave<br>03 Próximos pasos</small></div>
+      </div>
+    </section>
+
+    <section class="spotlight-area" aria-label="Siguiente video por ver">
+      <div class="section-heading"><div><span class="section-kicker">PICK OF THE DAY</span><h2>Para ver ahora <span>✳</span></h2></div></div>
+      <div id="spotlight"></div>
+    </section>
+
+    <section id="library-section" class="library-section" aria-label="Tu colección de videos">
+      <div class="section-heading collection-heading">
+        <div><span class="section-kicker">TODO EN UN SOLO LUGAR</span><h2>Tu biblioteca<span class="heading-dot">.</span></h2></div>
+        <span class="collection-symbol" aria-hidden="true">✺</span>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" id="search-input" placeholder="Busca un video, idea o categoría..." aria-label="Buscar videos guardados" oninput="renderGrid()"/>
+      </div>
+      <div id="tabs" aria-label="Filtrar por estado"></div>
+      <div id="category-filter" aria-label="Filtrar por categoría"></div>
+      <div id="grid"></div>
+    </section>
+
+    <section class="share-source">
+      <span>INSPIRACIÓN DE TODAS PARTES</span>
+      <div id="platform-strip"><span class="strip-label">GUARDAR DE</span></div>
+    </section>
   </div>
 
   <div id="bottom-nav">
@@ -431,8 +497,39 @@ body { overflow: hidden; }
   </div>
 </div>
 
+<dialog id="pro-dialog" class="pro-dialog" aria-labelledby="pro-dialog-title">
+  <div class="pro-dialog-inner">
+    <div class="pro-dialog-top">
+      <span class="pro-dialog-kicker">✦ REWATCH PRO · EN DESARROLLO</span>
+      <button type="button" class="pro-dialog-close" aria-label="Cerrar oferta Pro" onclick="closeProOffer()">✕</button>
+    </div>
+    <h2 id="pro-dialog-title">Tus videos pueden <em>valer más.</em></h2>
+    <p class="pro-dialog-intro">Próximamente, transforma transcripciones y notas que tengas permiso de procesar en información que puedas usar.</p>
+    <div class="pro-benefits">
+      <div><span aria-hidden="true">✦</span><strong>Resúmenes con IA</strong><small>Idea principal y conclusiones basadas en texto autorizado.</small></div>
+      <div><span aria-hidden="true">☑</span><strong>Acciones prácticas</strong><small>Pasos, recetas o listas a partir de lo que indique la fuente.</small></div>
+      <div><span aria-hidden="true">⌕</span><strong>Búsqueda inteligente</strong><small>Encuentra conceptos dentro de tu biblioteca. Función futura.</small></div>
+      <div><span aria-hidden="true">⇄</span><strong>Sincronización</strong><small>Tu biblioteca entre dispositivos. Función futura.</small></div>
+    </div>
+    <h3>Planes que estamos evaluando</h3>
+    <div class="pro-plan-grid" role="list" aria-label="Planes de ReWatch">
+      <div class="pro-plan" role="listitem"><span>GRATIS · ACTUAL</span><strong>$0</strong><small>Guardar, organizar, buscar y respaldar enlaces.</small></div>
+      <div class="pro-plan pro-plan-featured" role="listitem"><span>PRO · PROPUESTO</span><strong>$79 <i>MXN/mes</i></strong><small>Hasta 20 resúmenes IA por mes y funciones adicionales cuando estén listas.</small></div>
+      <div class="pro-plan" role="listitem"><span>CREATOR · PROPUESTO</span><strong>$149 <i>MXN/mes</i></strong><small>Hasta 80 resúmenes y herramientas avanzadas en desarrollo.</small></div>
+    </div>
+    <p class="pro-legal-note">Los precios son hipótesis, no ofertas de contratación. Pro y Creator aún no se pueden comprar. La IA necesita texto o transcripciones autorizadas: un enlace por sí solo no permite analizar todo el video.</p>
+    <div class="pro-dialog-actions">
+      <a id="pro-ai-try" class="pro-details-link" href="./ai.html" hidden>✦ Probar resumen IA · beta privada</a>
+      <a class="pro-details-link" href="./pro.html">Ver detalles y ejemplo <span aria-hidden="true">↗</span></a>
+      <button type="button" class="pro-later" onclick="closeProOffer()">Seguir con ReWatch gratis</button>
+    </div>
+  </div>
+</dialog>
+
 <div id="toast"></div>
 
+<script src="./scripts/ai-config.js"></script>
+<script src="./scripts/app-badge.js?v=1"></script>
 <script>
 const PM = {
   instagram:{ label:'Instagram', color:'#E1306C', bg:'#fdf0f5', icon:'📸' },
@@ -448,34 +545,154 @@ const PR = {
   low:   { label:'Baja',  emoji:'🟢', desc:'Cuando pueda', days:30, g:'linear-gradient(135deg,#26de81,#20bf6b)' },
 };
 
-let items=[], tab='all', shareStep=0, shareUrl='', sharePri=null;
+let items=[], tab='all', categoryFilter='', shareStep=0, shareUrl='', sharePri=null, shareTitle='';
 
-function dp(u=''){ if(u.includes('instagram.com'))return'instagram'; if(u.includes('tiktok.com'))return'tiktok'; if(u.includes('facebook.com')||u.includes('fb.watch'))return'facebook'; if(u.includes('youtube.com')||u.includes('youtu.be'))return'youtube'; if(u.includes('twitter.com')||u.includes('x.com'))return'twitter'; return'other'; }
+function safeUrl(raw){try{const u=new URL(String(raw||'').trim());return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
+function sharedUrl(raw){
+  const input=String(raw||'').trim();
+  if(safeUrl(input))return safeUrl(input);
+  // Share menus often send a caption followed by the URL.
+  const urls=input.match(/https?:\/\/[^\s<>"']+/gi)||[];
+  for(const candidate of urls){
+    const clean=candidate.replace(/[),.;!?\]}]+$/g,'');
+    if(safeUrl(clean))return safeUrl(clean);
+  }
+  return null;
+}
+function hostMatches(host,domain){return host===domain||host.endsWith('.'+domain);}
+function dp(raw=''){const v=safeUrl(raw);if(!v)return'other';const h=new URL(v).hostname.toLowerCase();if(hostMatches(h,'instagram.com'))return'instagram';if(hostMatches(h,'tiktok.com'))return'tiktok';if(hostMatches(h,'facebook.com')||hostMatches(h,'fb.watch'))return'facebook';if(hostMatches(h,'youtube.com')||hostMatches(h,'youtu.be'))return'youtube';if(hostMatches(h,'twitter.com')||hostMatches(h,'x.com'))return'twitter';return'other';}
+function esc(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function normalUrl(raw){const v=safeUrl(raw);if(!v)return null;const u=new URL(v);u.hash='';return u.href;}
+function alreadySaved(raw){const n=normalUrl(raw);return !!n&&items.some(i=>normalUrl(i.url)===n);}
 function et(u=''){ try{ const x=new URL(u),p=x.pathname.split('/').filter(Boolean); return p.length>1?'Video de @'+p[0]:'Video · '+x.hostname.replace('www.',''); }catch{ return'Video guardado'; } }
 function expired(i){ return new Date()>new Date(i.expiresAt); }
 function dl(i){ const d=Math.ceil((new Date(i.expiresAt)-new Date())/86400000); return d<=0?'Vencido':d===1?'Vence hoy':d+'d restantes'; }
-function mkItem(url,pri,title){ const pl=dp(url),days=PR[pri].days,exp=new Date(); exp.setDate(exp.getDate()+days); return{id:Date.now()+Math.random(),url,platform:pl,priority:pri,title:title||et(url),createdAt:new Date().toISOString(),expiresAt:exp.toISOString(),watched:false}; }
+function mkItem(url,pri,title){ const valid=safeUrl(url);if(!valid||!PR[pri])throw new Error('Enlace o prioridad inválidos');const pl=dp(valid),days=PR[pri].days,exp=new Date();exp.setDate(exp.getDate()+days);return{id:Date.now()+Math.random(),url:valid,platform:pl,priority:pri,title:title||et(valid),category:'',notes:'',reminderAt:null,createdAt:new Date().toISOString(),expiresAt:exp.toISOString(),watched:false}; }
 
-function save(){ try{localStorage.setItem('rw3',JSON.stringify(items));}catch{} }
+function validItem(raw){
+  if(!raw || typeof raw!=='object' || !safeUrl(raw.url) || !PR[raw.priority])return false;
+  if(typeof raw.title!=='string' || typeof raw.platform!=='string' || typeof raw.watched!=='boolean')return false;
+  if((typeof raw.id!=='number' || !Number.isFinite(raw.id)) && (typeof raw.id!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(raw.id)))return false;
+  if(raw.category!==undefined && (typeof raw.category!=='string' || raw.category.length>80))return false;
+  if(raw.notes!==undefined && (typeof raw.notes!=='string' || raw.notes.length>2000))return false;
+  if(raw.reminderAt!==undefined && raw.reminderAt!==null &&
+    (typeof raw.reminderAt!=='string' || !Number.isFinite(Date.parse(raw.reminderAt))))return false;
+  if(raw.openedAt!==undefined && raw.openedAt!==null &&
+    (typeof raw.openedAt!=='string' || !Number.isFinite(Date.parse(raw.openedAt))))return false;
+  return !Number.isNaN(Date.parse(raw.expiresAt)) && !Number.isNaN(Date.parse(raw.createdAt));
+}
+function save(){
+  try{localStorage.setItem('rw3',JSON.stringify(items));return true;}
+  catch(error){console.error('No se pudieron guardar los videos',error);showToast('⚠️ No se pudo guardar en este dispositivo');return false;}
+}
 function load(){
-  try{ const r=localStorage.getItem('rw3'); if(r){items=JSON.parse(r);return;} }catch{}
-  items=[
-    mkItem('https://www.instagram.com/reel/abc123/','high','Tutorial de React que me cambió la vida'),
-    mkItem('https://www.tiktok.com/@chef/video/999','medium','Receta de pasta en 3 minutos 🍝'),
-    mkItem('https://youtu.be/xyz789','low','Documental naturaleza 4K · BBC'),
-    mkItem('https://www.instagram.com/reel/def456/','medium','Workout rutina matutina 💪'),
-    mkItem('https://www.facebook.com/watch/?v=1','high','Live de emprendimiento · resumen'),
-    mkItem('https://www.tiktok.com/@travel/video/3','low','Top 10 destinos en México 🌮'),
-  ];
-  const d=new Date(); d.setDate(d.getDate()-1); items[0].expiresAt=d.toISOString();
+  try{
+    const saved=localStorage.getItem('rw3');
+    if(saved!==null){
+      const parsed=JSON.parse(saved);
+      if(!Array.isArray(parsed))throw new Error('El respaldo existente no tiene el formato esperado');
+      // Preserve the original stored data verbatim. Do not silently overwrite bad entries.
+      items=parsed.filter(validItem);
+      if(parsed.length!==items.length){storageReadFailed=true;showToast('⚠️ Algunos registros no pudieron cargarse; exporta un respaldo');}
+      return;
+    }
+  }catch(error){
+    console.error('No se pudieron leer los videos guardados',error);
+    showToast('⚠️ Error al leer datos locales; no se sobrescribirán');
+    storageReadFailed=true;
+  }
+  items=[]; // New users should not see invented saved videos.
+}
+let storageReadFailed=false;
+function exportBackup(){
+  try{
+    const existing=localStorage.getItem('rw3');
+    const data=existing===null?JSON.stringify(items):existing;
+    const blob=new Blob([data],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;link.download='rewatch-respaldo-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    showToast('📦 Respaldo exportado');
+  }catch(error){console.error('Error exportando respaldo',error);showToast('⚠️ No se pudo exportar');}
 }
 
+// Import user-owned JSON backups on a new domain without erasing current links.
+// Preserve existing items on validation/storage failures. New backups must be arrays.
+function prepareBackupImport(raw,existing=items){
+  if(!Array.isArray(raw) || raw.length>2500)throw new Error('El archivo no contiene una biblioteca válida');
+  if(!raw.every(validItem))throw new Error('El respaldo contiene registros no válidos');
+  const merged=existing.slice(),urls=new Set(existing.map(i=>normalUrl(i.url)));
+  let added=0,skipped=0;
+  for(const item of raw){
+    if(item.title.length>300 || item.platform.length>60)throw new Error('Un registro excede el tamaño permitido');
+    const canonical=normalUrl(item.url);
+    if(!canonical)throw new Error('El respaldo contiene enlaces inválidos');
+    if(urls.has(canonical)){skipped++;continue;}
+    urls.add(canonical);
+    const newItem={...item};
+    if(merged.some(i=>String(i.id)===String(newItem.id)))newItem.id='import_'+Date.now()+'_'+added;
+    merged.push(newItem);
+    added++;
+  }
+  return {merged,added,skipped};
+}
+async function importBackupFile(file){
+  if(!file)return;
+  if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de importar');return;}
+  if(file.size>2*1024*1024){showToast('⚠️ El respaldo excede 2 MB');return;}
+  try{
+    const raw=JSON.parse(await file.text());
+    const {merged,added,skipped}=prepareBackupImport(raw);
+    if(!added){showToast('Los enlaces ya estaban guardados');return;}
+    if(!window.confirm('Importar '+added+' enlaces nuevos sin borrar los existentes?'))return;
+    const previous=items;
+    items=merged;
+    if(!save()){items=previous;return;}
+    renderTabs();renderCategories();renderGrid();
+    showToast('✅ '+added+' enlaces importados'+(skipped?' · '+skipped+' duplicados omitidos':''));
+  }catch(error){
+    console.warn('Respaldo no importado',error);
+    showToast('⚠️ Archivo de respaldo inválido');
+  }
+}
+
+function normalizeCategory(value){return String(value??'').trim().replace(/\s+/g,' ').slice(0,40);}
+function categories(){return [...new Set(items.map(i=>normalizeCategory(i.category)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));}
+function categoryOptions(current=''){return [...new Set([...categories(),normalizeCategory(current)].filter(Boolean))].map(v=>`<option value="${esc(v)}"></option>`).join('');}
+function localDateInput(iso){if(!iso)return '';const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';const offset=d.getTimezoneOffset()*60000;return new Date(d.getTime()-offset).toISOString().slice(0,16);}
+function reminderFromInput(value){if(!value)return null;const date=new Date(value);if(!Number.isFinite(date.getTime()))throw new Error('Fecha inválida');return date.toISOString();}
+function reminderDue(item,now=Date.now()){return !!item.reminderAt && !item.watched && new Date(item.reminderAt).getTime()<=now;}
+function reminderLabel(item){if(!item.reminderAt)return '';const d=new Date(item.reminderAt);return (reminderDue(item)?'🔔 Recordatorio pendiente: ':'🔔 Recordatorio: ')+d.toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'});}
+const shownReminders=new Set();
+function checkReminders(){
+  const due=items.filter(i=>reminderDue(i));
+  const newlyDue=due.filter(i=>!shownReminders.has(String(i.id)+'|'+i.reminderAt));
+  newlyDue.forEach(i=>shownReminders.add(String(i.id)+'|'+i.reminderAt));
+  if(newlyDue.length){showToast('🔔 Tienes '+due.length+' recordatorio(s) pendientes');renderGrid();}
+}
+
+function renderCategories(){
+  const el=document.getElementById('category-filter');if(!el)return;
+  el.innerHTML='';
+  const names=['',...categories()];
+  if(categoryFilter && !names.includes(categoryFilter))categoryFilter='';
+  names.forEach(name=>{const b=document.createElement('button');b.type='button';b.className='category-chip'+(name===categoryFilter?' active':'');b.textContent=name||'📁 Todas las categorías';b.onclick=()=>{categoryFilter=name;renderCategories();renderGrid();};el.appendChild(b);});
+}
+function pendingOpenCount(){return items.filter(i=>!i.watched&&!i.openedAt).length;}
 function counts(){ return{ all:items.filter(i=>!i.watched).length, high:items.filter(i=>i.priority==='high'&&!i.watched).length, medium:items.filter(i=>i.priority==='medium'&&!i.watched).length, low:items.filter(i=>i.priority==='low'&&!i.watched).length, expired:items.filter(i=>expired(i)&&!i.watched).length, done:items.filter(i=>i.watched).length }; }
 
-function setTab(t){ tab=t; renderTabs(); renderGrid(); }
+function setTab(t){ tab=t; renderTabs(); renderCategories(); renderGrid(); }
 function setNav(id){ document.querySelectorAll('.nbtn').forEach(b=>b.classList.remove('active')); const el=document.getElementById(id); if(el)el.classList.add('active'); }
 
-function renderSubtitle(){ const c=counts(); document.getElementById('subtitle').textContent=c.all+' por ver · '+c.done+' vistos'; }
+function renderSubtitle(){
+  const c=counts();
+  if(window.ReWatchBadge)window.ReWatchBadge.sync(pendingOpenCount());
+  document.getElementById('subtitle').textContent=c.all+' por ver · '+c.done+' vistos';
+  const data={ 'stat-pending':c.all, 'stat-due':new Set(items.filter(i=>!i.watched&&(expired(i)||reminderDue(i))).map(i=>i.id)).size, 'stat-done':c.done };
+  Object.entries(data).forEach(([id,value])=>{ const el=document.getElementById(id);if(el)el.textContent=value; });
+}
 
 function renderPlatformStrip(){
   const s=document.getElementById('platform-strip');
@@ -498,23 +715,50 @@ function renderTabs(){
   });
 }
 
+function renderSpotlight(){
+  const holder=document.getElementById('spotlight');
+  if(!holder)return;
+  holder.replaceChildren();
+  const candidates=items.filter(i=>!i.watched);
+  candidates.sort((a,b)=>{
+    const score=i=>(reminderDue(i)?-5:0)+(expired(i)?-3:0)+({high:0,medium:1,low:2}[i.priority]||0);
+    return score(a)-score(b)||new Date(a.createdAt)-new Date(b.createdAt);
+  });
+  const item=candidates[0];
+  const wrapper=document.createElement('div');
+  wrapper.className='spotlight-card';
+  if(!item){
+    wrapper.innerHTML='<div class="spotlight-icon">✶</div><div class="spotlight-text"><span class="spotlight-label">TU PRÓXIMO DESCUBRIMIENTO</span><h3>Lo bueno merece una segunda mirada.</h3><p>Guarda tu primer enlace y lo tendrás aquí, listo para cuando quieras.</p></div><button type="button" class="spotlight-button">Guardar mi primer video ↗</button>';
+    wrapper.querySelector('button').onclick=()=>openShare();
+  }else{
+    const pm=PM[item.platform]||PM.other;
+    wrapper.innerHTML='<div class="spotlight-icon"></div><div class="spotlight-text"><span class="spotlight-label">EN TU LISTA · '+pm.label+'</span><h3></h3><p></p></div><button type="button" class="spotlight-button">Ver detalle ↗</button>';
+    wrapper.querySelector('.spotlight-icon').textContent=pm.icon;
+    wrapper.querySelector('h3').textContent=item.title;
+    wrapper.querySelector('p').textContent=reminderDue(item)?'🔔 Tienes un recordatorio pendiente':expired(item)?'Revisa este video vencido':item.category?'En '+item.category:'Guardado para ver después';
+    wrapper.querySelector('button').onclick=()=>openDetail(item.id);
+  }
+  holder.appendChild(wrapper);
+}
+
 function renderGrid(){
   const q=(document.getElementById('search-input').value||'').toLowerCase();
   const f=items.filter(i=>{
     const mt=tab==='all'?!i.watched:tab==='expired'?expired(i)&&!i.watched:tab==='done'?i.watched:i.priority===tab&&!i.watched;
-    return mt&&(!q||i.title.toLowerCase().includes(q)||i.platform.includes(q));
+    return mt&&(!categoryFilter||normalizeCategory(i.category)===categoryFilter)&&(!q||i.title.toLowerCase().includes(q)||i.platform.includes(q)||normalizeCategory(i.category).toLowerCase().includes(q)||(i.notes||'').toLowerCase().includes(q));
   });
+  renderSpotlight();
   const g=document.getElementById('grid'); g.innerHTML='';
   if(!f.length){
     const em={expired:'🎉',done:'📭',all:'✨'}; const mm={expired:'¡Sin vencidos!',done:'Nada visto aún',all:'Sin videos aquí'}; const sm={expired:'Estás al día',done:'Márcalos vistos desde las cards',all:'Pulsa + para guardar tu primer video'};
-    g.innerHTML=`<div class="empty"><span class="ee">${em[tab]||'✨'}</span><h3>${mm[tab]||'Sin videos aquí'}</h3><p>${sm[tab]||''}</p></div>`; return;
+    g.innerHTML=`<div class="empty"><span class="ee">${em[tab]||'✨'}</span><h3>${mm[tab]||'Sin videos aquí'}</h3><p>${sm[tab]||''}</p><button class="btn-pri empty-cta" type="button" onclick="openShare()">+ Guardar un video</button></div>`; renderSubtitle(); return;
   }
   f.forEach((item,i)=>{
     const pm=PM[item.platform]||PM.other, pr=PR[item.priority], ex=expired(item);
-    const card=document.createElement('div'); card.className='card'; card.style.animationDelay=Math.min(i*0.05,0.3)+'s';
+    const card=document.createElement('div'); card.className='card';card.dataset.platform=PM[item.platform]?item.platform:'other';card.dataset.priority=item.priority;card.style.animationDelay=Math.min(i*0.05,0.3)+'s';
     card.innerHTML=`
-      <div class="card-thumb" style="background:${pm.bg}">
-        <span class="ti">${pm.icon}</span>
+      <div class="card-thumb">
+        <span class="play-orb"><span class="ti">${pm.icon}</span></span>
         <span class="card-badge" style="background:${pr.g}">${pr.emoji} ${pr.label}</span>
         ${item.watched?'<span class="watched-lbl">✓ Visto</span>':''}
         ${ex&&!item.watched?'<div class="expired-bar">⏰ VENCIDO</div>':''}
@@ -524,7 +768,9 @@ function renderGrid(){
           <div class="card-plat-dot" style="background:${pm.color}20">${pm.icon}</div>
           <span class="card-plat-lbl" style="color:${pm.color}">${pm.label}</span>
         </div>
-        <div class="card-title">${item.title}</div>
+        <div class="card-title">${esc(item.title)}</div>
+        ${item.category?`<div class="card-category">📁 ${esc(item.category)}</div>`:''}
+        ${reminderDue(item)?'<div class="card-category reminder-due">🔔 Recordatorio pendiente</div>':''}
         <div class="card-footer">
           <span class="card-days ${ex?'ex':''}">${dl(item)}</span>
           <div class="card-acts">
@@ -538,25 +784,63 @@ function renderGrid(){
   renderSubtitle();
 }
 
-function toggleWatch(id){ items=items.map(i=>i.id===id?{...i,watched:!i.watched}:i); save();renderTabs();renderGrid(); }
-function deleteItem(id){ items=items.filter(i=>i.id!==id); save();renderTabs();renderGrid();showToast('🗑 Eliminado'); }
-function addItem(item){ items=[item,...items]; save();renderTabs();renderGrid();showToast('✅ Video guardado'); }
+function markOpened(id){
+  if(storageReadFailed)return false;
+  const index=items.findIndex(i=>i.id===id);
+  if(index<0)return false;
+  if(items[index].openedAt)return true;
+  const previous=items[index];
+  items[index]={...previous,openedAt:new Date().toISOString()};
+  if(!save()){items[index]=previous;return false;}
+  renderSubtitle();
+  return true;
+}
+function toggleWatch(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de cambiar videos');return;}items=items.map(i=>i.id===id?{...i,watched:!i.watched}:i);save();renderTabs();renderCategories();renderGrid();}
+function deleteItem(id){if(storageReadFailed){showToast('⚠️ Revisa el almacenamiento antes de eliminar');return;}items=items.filter(i=>i.id!==id);save();renderTabs();renderCategories();renderGrid();showToast('🗑 Eliminado');}
+function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escribir: error en datos guardados');return false;}if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}const previous=items;items=[item,...items];const ok=save();if(!ok){items=previous;return false;}renderTabs();renderCategories();renderGrid();showToast('✅ Video guardado');return true;}
 
 let tt; function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2500); }
 
-function rmModal(){ document.querySelectorAll('.overlay').forEach(o=>o.remove()); }
+function aiPilotEnabled(){
+  return typeof window.REWATCH_AI_ENDPOINT==='string' &&
+    /^https:\/\//.test(window.REWATCH_AI_ENDPOINT);
+}
+function showAiPilotAccess(){
+  const link=document.getElementById('pro-ai-try');
+  if(link)link.hidden=!aiPilotEnabled();
+}
+function aiPilotLink(url){
+  return './ai.html'+(safeUrl(url)?'?url='+encodeURIComponent(safeUrl(url)):'');
+}
+function openProOffer(){
+  const dialog=document.getElementById('pro-dialog');
+  if(!dialog)return;
+  if(typeof dialog.showModal==='function' && !dialog.open)dialog.showModal();
+  else if(typeof dialog.showModal!=='function')dialog.setAttribute('open','');
+}
+function closeProOffer(){
+  const dialog=document.getElementById('pro-dialog');
+  if(!dialog)return;
+  if(typeof dialog.close==='function' && dialog.open)dialog.close();
+  else dialog.removeAttribute('open');
+}
 
-function openShare(url=''){
-  shareStep=0; shareUrl=url; sharePri=null; renderShare();
+function rmModal(dismissNative=true){
+  document.querySelectorAll('.overlay').forEach(o=>o.remove());
+  if(dismissNative && window.ReWatchNativeInbox)window.ReWatchNativeInbox.dismissed();
+}
+
+function openShare(url='',title=''){
+  shareStep=0; shareUrl=sharedUrl(url)||url;shareTitle=String(title||'').trim().slice(0,200);sharePri=null;renderShare();
 }
 
 function renderShare(){
-  rmModal();
+  rmModal(false);
   const ov=document.createElement('div'); ov.className='overlay'; ov.onclick=e=>{if(e.target===ov)rmModal();};
   const sh=document.createElement('div'); sh.className='sheet';
 
   if(shareStep===0){
-    const det=shareUrl.trim().length>4; const pm=PM[dp(shareUrl)]||PM.other;
+    const det=!!safeUrl(shareUrl); const pm=PM[dp(shareUrl)]||PM.other;
     sh.innerHTML=`
       <div class="sh-handle"><div></div></div>
       <div class="sh-body">
@@ -567,12 +851,12 @@ function renderShare(){
         </div>
         <div class="url-wrap" id="uw" style="${det?'border-color:'+pm.color:''}">
           <span style="font-size:19px">${det?pm.icon:'🔗'}</span>
-          <input id="uf" type="url" placeholder="https://www.instagram.com/reel/..." value="${shareUrl}" oninput="onUI(this.value)"/>
+          <input id="uf" type="url" placeholder="https://www.instagram.com/reel/..." value="${esc(shareUrl)}" oninput="onUI(this.value)"/>
           ${shareUrl?`<button onclick="clearU()" style="background:none;border:none;color:#ccc;font-size:15px;cursor:pointer;-webkit-appearance:none">✕</button>`:''}
         </div>
         ${det?`<div class="plat-detected" style="background:${pm.bg};border:1px solid ${pm.color}33">
           <div style="width:28px;height:28px;border-radius:50%;background:${pm.color};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">${pm.icon}</div>
-          <div><div class="pd-name" style="color:${pm.color}">${pm.label} detectado ✓</div><div class="pd-url">${shareUrl.slice(0,46)}${shareUrl.length>46?'…':''}</div></div>
+          <div><div class="pd-name" style="color:${pm.color}">${pm.label} detectado ✓</div><div class="pd-url">${esc(shareUrl.slice(0,46))}${shareUrl.length>46?'…':''}</div></div>
         </div>`:''}
         <button class="btn-pri" style="width:100%;margin-top:18px" ${!det?'disabled':''} onclick="shareStep=1;renderShare()">Continuar →</button>
       </div>`;
@@ -585,11 +869,17 @@ function renderShare(){
           <div style="width:44px;height:44px;border-radius:50%;background:${pm.color};display:flex;align-items:center;justify-content:center;font-size:21px;flex-shrink:0;box-shadow:0 2px 12px ${pm.color}55">${pm.icon}</div>
           <div>
             <div style="font-size:10px;color:${pm.color};font-weight:800;text-transform:uppercase;letter-spacing:0.5px">${pm.label}</div>
-            <div style="font-size:12px;color:#aaa;margin-top:2px">${shareUrl.slice(0,44)}${shareUrl.length>44?'…':''}</div>
+            <div style="font-size:12px;color:#aaa;margin-top:2px">${esc(shareUrl.slice(0,44))}${shareUrl.length>44?'…':''}</div>
           </div>
         </div>
         <label class="field-lbl">Título</label>
-        <input class="txt-input" id="tf" type="text" value="${et(shareUrl)}"/>
+        <input class="txt-input" id="tf" type="text" value="${esc(shareTitle||et(shareUrl))}"/>
+        <label class="field-lbl" for="cf">Categoría (opcional)</label>
+        <input class="txt-input" id="cf" type="text" list="category-suggestions" maxlength="40" placeholder="Ej. Recetas, Negocios, Viajes"/>
+        <datalist id="category-suggestions">${categoryOptions()}</datalist>
+        <label class="field-lbl" for="rf">Recordatorio (opcional)</label>
+        <input class="txt-input" id="rf" type="datetime-local"/>
+        <p class="field-hint">Se mostrará dentro de ReWatch cuando llegue la fecha. Las notificaciones del teléfono se habilitarán en la versión móvil.</p>
         <label class="field-lbl">¿Qué tan importante es?</label>
         <div style="margin-top:10px" id="pl"></div>
         <div class="btn-row">
@@ -611,15 +901,79 @@ function renderShare(){
   ov.appendChild(sh); document.body.appendChild(ov);
 }
 
-function onUI(v){ shareUrl=v; renderShare(); setTimeout(()=>{ const f=document.getElementById('uf'); if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length);}},10); }
+function onUI(v){shareUrl=v;const btn=document.querySelector('.sheet .btn-pri');if(btn)btn.disabled=!safeUrl(v);const wrap=document.getElementById('uw');if(wrap)wrap.style.borderColor=safeUrl(v)?(PM[dp(v)]||PM.other).color:'';}
 function clearU(){ shareUrl=''; renderShare(); setTimeout(()=>{ const f=document.getElementById('uf'); if(f)f.focus();},10); }
-function saveModal(){ if(!sharePri)return; const t=document.getElementById('tf'); addItem(mkItem(shareUrl,sharePri,t?t.value.trim():'')); rmModal(); }
+function saveModal(){
+  if(!sharePri||!safeUrl(shareUrl)){showToast('Introduce un enlace válido');return;}
+  try{
+    const t=document.getElementById('tf');
+    const item=mkItem(shareUrl,sharePri,t?t.value.trim():'');
+    item.category=normalizeCategory(document.getElementById('cf').value);
+    item.reminderAt=reminderFromInput(document.getElementById('rf').value);
+    if(addItem(item)){
+      if(window.ReWatchNativeInbox)window.ReWatchNativeInbox.saved();
+      rmModal(false);
+    }
+  }catch(error){showToast('⚠️ Revisa la fecha del recordatorio');}
+}
+
+function updateItem(id,values){
+  if(storageReadFailed)return false;
+  const i=items.findIndex(x=>x.id===id);
+  if(i<0||!PR[values.priority])return false;
+  const next={...items[i],title:String(values.title||'').trim()||et(items[i].url),
+    priority:values.priority,category:normalizeCategory(values.category),notes:String(values.notes||'').slice(0,2000),
+    reminderAt:values.reminderAt===null?null:reminderFromInput(values.reminderAt)};
+  if(next.priority!==items[i].priority){
+    // Keep an already chosen deadline; priority changes should not silently reset it.
+    next.expiresAt=items[i].expiresAt;
+  }
+  items[i]=next;
+  const ok=save();renderTabs();renderCategories();renderGrid();return ok;
+}
+function openEdit(id){
+  const item=items.find(i=>i.id===id);if(!item)return;
+  rmModal();
+  const ov=document.createElement('div');ov.className='overlay';ov.onclick=e=>{if(e.target===ov)rmModal();};
+  const sh=document.createElement('div');sh.className='sheet';
+  sh.innerHTML=`<div class="sh-handle"><div></div></div><div class="sh-body">
+    <h2>Editar video ✏️</h2><p class="sub">Modifica su organización y recordatorio.</p>
+    <label class="field-lbl" for="edit-title">Título</label>
+    <input id="edit-title" class="txt-input" maxlength="200" value="${esc(item.title)}"/>
+    <label class="field-lbl" for="edit-priority">Prioridad</label>
+    <select id="edit-priority" class="txt-input">
+    ${Object.entries(PR).map(([key,p])=>`<option value="${key}" ${item.priority===key?'selected':''}>${p.emoji} ${p.label}</option>`).join('')}
+    </select>
+    <label class="field-lbl" for="edit-category">Categoría</label>
+    <input id="edit-category" class="txt-input" maxlength="40" list="edit-category-list" value="${esc(item.category||'')}" placeholder="Ej. Negocios"/>
+    <datalist id="edit-category-list">${categoryOptions(item.category)}</datalist>
+    <label class="field-lbl" for="edit-reminder">Recordatorio</label>
+    <input id="edit-reminder" class="txt-input" type="datetime-local" value="${esc(localDateInput(item.reminderAt))}"/>
+    <p class="field-hint">Aviso visual dentro de ReWatch. Aún no genera notificaciones del sistema.</p>
+    <label class="field-lbl" for="edit-notes">Notas (opcional)</label>
+    <textarea id="edit-notes" class="txt-input" maxlength="2000">${esc(item.notes||'')}</textarea>
+    <div class="btn-row">
+      <button class="btn-back" onclick="rmModal()">Cancelar</button>
+      <button class="btn-pri" id="edit-save">Guardar cambios</button>
+    </div>
+  </div>`;
+  ov.appendChild(sh);document.body.appendChild(ov);
+  document.getElementById('edit-save').onclick=()=>{
+    try{
+      const values={title:document.getElementById('edit-title').value,priority:document.getElementById('edit-priority').value,
+        category:document.getElementById('edit-category').value,notes:document.getElementById('edit-notes').value,
+        reminderAt:document.getElementById('edit-reminder').value||null};
+      if(updateItem(id,values)){rmModal();showToast('✅ Video actualizado');}
+      else showToast('⚠️ No se pudieron guardar los cambios');
+    }catch{showToast('⚠️ Fecha inválida');}
+  };
+}
 
 function openDetail(id){
   const item=items.find(i=>i.id===id); if(!item)return;
   const pm=PM[item.platform]||PM.other, pr=PR[item.priority], ex=expired(item);
   rmModal();
-  const ov=document.createElement('div'); ov.className='overlay'; ov.onclick=e=>{if(e.target===ov)rmModal();};
+  const ov=document.createElement('div'); ov.className='overlay'; ov.dataset.platform=item.platform; ov.onclick=e=>{if(e.target===ov)rmModal();};
   ov.innerHTML=`<div class="sheet">
     <div class="sh-handle"><div></div></div>
     <div class="det-thumb" style="background:${pm.bg}">
@@ -631,17 +985,24 @@ function openDetail(id){
         <div style="width:22px;height:22px;border-radius:50%;background:${pm.color};display:flex;align-items:center;justify-content:center;font-size:12px">${pm.icon}</div>
         <span style="font-size:11px;color:${pm.color};font-weight:700">${pm.label}</span>
       </div>
-      <h3 style="font-size:17px;font-weight:900;line-height:1.3;margin-bottom:6px;color:var(--text)">${item.title}</h3>
-      <p style="font-size:11px;color:#bbb;word-break:break-all;margin-bottom:4px">${item.url}</p>
-      <p style="font-size:12px;font-weight:700;color:${ex?'#e74c3c':'#aaa'};margin-bottom:0">${ex?'⏰ Vencido':'⏳ '+dl(item)}</p>
+      <h3 style="font-size:17px;font-weight:900;line-height:1.3;margin-bottom:6px;color:var(--text)">${esc(item.title)}</h3>
+      <p style="font-size:11px;color:#bbb;word-break:break-all;margin-bottom:4px">${esc(item.url)}</p>
+      <p style="font-size:12px;font-weight:700;color:${ex?'#e74c3c':'#aaa'};margin-bottom:8px">${ex?'⏰ Vencido':'⏳ '+dl(item)}</p>
+      ${item.category?`<p class="card-category">📁 ${esc(item.category)}</p>`:''}
+      ${item.reminderAt?`<p style="font-size:12px;margin-bottom:8px" class="${reminderDue(item)?'reminder-due':''}">${esc(reminderLabel(item))}</p>`:''}
+      ${item.notes?`<p style="font-size:12px;color:#777;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px">${esc(item.notes)}</p>`:''}
+      ${aiPilotEnabled()?'<a class="btn-ai-from-detail" id="ai-from-detail" href="'+esc(aiPilotLink(item.url))+'">✦ Resumir con IA · beta privada ↗</a>':''}
+      <button class="btn-back" style="width:100%;margin-top:4px" id="edit-from-detail">✏️ Editar video</button>
       <div class="det-actions">
-        <a href="${item.url}" target="_blank" class="btn-open">Abrir video ↗</a>
+        <a href="${esc(safeUrl(item.url)||"#")}" target="_blank" rel="noopener noreferrer" class="btn-open" id="open-video-from-detail">Abrir video ↗</a>
         <button class="btn-wt" style="background:${item.watched?'#f5f5f5':'#e8f5e9'};color:${item.watched?'#bbb':'#2e7d32'}" onclick="toggleWatch(${item.id});rmModal()">${item.watched?'↩ No visto':'✓ Marcar visto'}</button>
         <button class="btn-dd" onclick="deleteItem(${item.id});rmModal()">🗑</button>
       </div>
     </div>
   </div>`;
   document.body.appendChild(ov);
+  document.getElementById('open-video-from-detail').addEventListener('click',()=>markOpened(id));
+  document.getElementById('edit-from-detail').onclick=()=>openEdit(id);
 }
 
 function checkInstall(){
@@ -652,23 +1013,30 @@ function checkInstall(){
   }
 }
 
-if('serviceWorker' in navigator){
-  const sw=`const C='rw-v2';self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll([location.pathname]))));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`;
-  const b=new Blob([sw],{type:'application/javascript'});
-  navigator.serviceWorker.register(URL.createObjectURL(b)).catch(()=>{});
-}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 
 function init(){
   load();
+  showAiPilotAccess();
+  if(window.ReWatchBadge)window.ReWatchBadge.setup();
   renderPlatformStrip();
   renderTabs();
+  renderCategories();
   renderGrid();
   checkInstall();
+  setTimeout(checkReminders,500);
+  // Foreground reminder checks; actual OS-level push/local alerts require native mobile development.
+  setInterval(checkReminders,30000);
   const p=new URLSearchParams(window.location.search);
-  const su=p.get('url')||p.get('text');
-  if(su){ history.replaceState({},'',location.pathname); setTimeout(()=>openShare(su),300); }
+  const su=sharedUrl(p.get('url'))||sharedUrl(p.get('text'));
+  if(su){
+    const sharedTitle=p.get('title')||'';
+    history.replaceState({},'',location.pathname);
+    setTimeout(()=>openShare(su,sharedTitle),300);
+  }
 }
 init();
 </script>
+<script src="./scripts/native-inbox.js"></script>
 </body>
 </html>
