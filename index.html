@@ -519,6 +519,7 @@ textarea.txt-input { min-height:65px;resize:vertical; }
     </div>
     <p class="pro-legal-note">Los precios son hipótesis, no ofertas de contratación. Pro y Creator aún no se pueden comprar. La IA necesita texto o transcripciones autorizadas: un enlace por sí solo no permite analizar todo el video.</p>
     <div class="pro-dialog-actions">
+      <a id="pro-ai-try" class="pro-details-link" href="./ai.html" hidden>✦ Probar resumen IA · beta privada</a>
       <a class="pro-details-link" href="./pro.html">Ver detalles y ejemplo <span aria-hidden="true">↗</span></a>
       <button type="button" class="pro-later" onclick="closeProOffer()">Seguir con ReWatch gratis</button>
     </div>
@@ -527,6 +528,7 @@ textarea.txt-input { min-height:65px;resize:vertical; }
 
 <div id="toast"></div>
 
+<script src="./scripts/ai-config.js"></script>
 <script src="./scripts/app-badge.js?v=1"></script>
 <script>
 const PM = {
@@ -799,6 +801,17 @@ function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escri
 
 let tt; function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2500); }
 
+function aiPilotEnabled(){
+  return typeof window.REWATCH_AI_ENDPOINT==='string' &&
+    /^https:\/\//.test(window.REWATCH_AI_ENDPOINT);
+}
+function showAiPilotAccess(){
+  const link=document.getElementById('pro-ai-try');
+  if(link)link.hidden=!aiPilotEnabled();
+}
+function aiPilotLink(url){
+  return './ai.html'+(safeUrl(url)?'?url='+encodeURIComponent(safeUrl(url)):'');
+}
 function openProOffer(){
   const dialog=document.getElementById('pro-dialog');
   if(!dialog)return;
@@ -978,6 +991,7 @@ function openDetail(id){
       ${item.category?`<p class="card-category">📁 ${esc(item.category)}</p>`:''}
       ${item.reminderAt?`<p style="font-size:12px;margin-bottom:8px" class="${reminderDue(item)?'reminder-due':''}">${esc(reminderLabel(item))}</p>`:''}
       ${item.notes?`<p style="font-size:12px;color:#777;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px">${esc(item.notes)}</p>`:''}
+      ${aiPilotEnabled()?'<a class="btn-ai-from-detail" id="ai-from-detail" href="'+esc(aiPilotLink(item.url))+'">✦ Resumir con IA · beta privada ↗</a>':''}
       <button class="btn-back" style="width:100%;margin-top:4px" id="edit-from-detail">✏️ Editar video</button>
       <div class="det-actions">
         <a href="${esc(safeUrl(item.url)||"#")}" target="_blank" rel="noopener noreferrer" class="btn-open" id="open-video-from-detail">Abrir video ↗</a>
@@ -1003,6 +1017,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').cat
 
 function init(){
   load();
+  showAiPilotAccess();
   if(window.ReWatchBadge)window.ReWatchBadge.setup();
   renderPlatformStrip();
   renderTabs();
