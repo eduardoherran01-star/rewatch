@@ -154,7 +154,18 @@ async function generateSummary(source, env) {
     body:JSON.stringify(payload),
     signal:AbortSignal.timeout(20000)
   });
-  if (!res.ok) throw new Error('Proveedor de IA no disponible ('+res.status+')');
+  if (!res.ok) {
+    // Log only provider status and safe machine-readable error identifiers.
+    // Never log provider messages, request bodies, invitation tokens, or API keys.
+    let type = 'unknown', code = 'unknown';
+    try {
+      const failure = await res.json();
+      const safe = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value) ? value : 'unknown';
+      type = safe(failure?.error?.type);
+      code = safe(failure?.error?.code);
+    } catch { /* Keep generic values when error payload is not JSON. */ }
+    throw new Error('Proveedor de IA no disponible (' + res.status + '; type=' + type + '; code=' + code + ')');
+  }
   const model = await res.json();
   if (model.status === 'incomplete' || model.error) throw new Error('Respuesta IA incompleta');
   const raw = modelText(model);
