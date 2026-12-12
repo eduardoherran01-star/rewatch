@@ -403,6 +403,7 @@ textarea.txt-input { min-height:65px;resize:vertical; }
         <div><span class="eyebrow">REWATCH · STUDIO 2.0</span><h1 class="logo">rewatch<span>.</span></h1></div>
       </div>
       <div class="header-actions">
+        <button class="header-upgrade" type="button" onclick="openProOffer()" aria-label="Conoce ReWatch Pro, funciones en desarrollo">✦ <span>Pro</span></button>
         <button id="enable-app-badge" class="enable-app-badge" type="button" hidden title="Mostrar el número de videos por abrir sobre el icono instalado de ReWatch; requiere permitir notificaciones">Activar contador</button>
         <button class="header-export" title="Descargar respaldo" aria-label="Descargar respaldo" onclick="exportBackup()">⇩</button>
         <button class="header-export" title="Importar respaldo" aria-label="Importar respaldo" onclick="document.getElementById('rw-backup-file').click()">⇧</button>
@@ -440,6 +441,19 @@ textarea.txt-input { min-height:65px;resize:vertical; }
         <div class="dash-stat"><span class="dash-ico green">✓</span><div><strong id="stat-done">0</strong><small>Ya vistos</small></div></div>
       </div>
     </div>
+
+    <section id="upgrade-offer" class="upgrade-offer" aria-label="Descubre ReWatch Pro">
+      <div class="upgrade-copy">
+        <span class="upgrade-eyebrow">✦ PRÓXIMAMENTE · REWATCH PRO</span>
+        <h2>De guardar videos a <em>aprovechar sus ideas.</em></h2>
+        <p>Resúmenes con IA, pasos accionables y herramientas para encontrar lo que importa. Descubre las funciones que estamos desarrollando.</p>
+        <button type="button" class="upgrade-discover" onclick="openProOffer()">Explorar ReWatch Pro <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="upgrade-visual" aria-hidden="true">
+        <span class="upgrade-visual-tag">REWATCH AI</span>
+        <div class="upgrade-visual-card"><span>✦ RESUMEN</span><strong>Las ideas, claras.</strong><small>01 Idea central<br>02 Puntos clave<br>03 Próximos pasos</small></div>
+      </div>
+    </section>
 
     <section class="spotlight-area" aria-label="Siguiente video por ver">
       <div class="section-heading"><div><span class="section-kicker">PICK OF THE DAY</span><h2>Para ver ahora <span>✳</span></h2></div></div>
@@ -482,6 +496,34 @@ textarea.txt-input { min-height:65px;resize:vertical; }
     </button>
   </div>
 </div>
+
+<dialog id="pro-dialog" class="pro-dialog" aria-labelledby="pro-dialog-title">
+  <div class="pro-dialog-inner">
+    <div class="pro-dialog-top">
+      <span class="pro-dialog-kicker">✦ REWATCH PRO · EN DESARROLLO</span>
+      <button type="button" class="pro-dialog-close" aria-label="Cerrar oferta Pro" onclick="closeProOffer()">✕</button>
+    </div>
+    <h2 id="pro-dialog-title">Tus videos pueden <em>valer más.</em></h2>
+    <p class="pro-dialog-intro">Próximamente, transforma transcripciones y notas que tengas permiso de procesar en información que puedas usar.</p>
+    <div class="pro-benefits">
+      <div><span aria-hidden="true">✦</span><strong>Resúmenes con IA</strong><small>Idea principal y conclusiones basadas en texto autorizado.</small></div>
+      <div><span aria-hidden="true">☑</span><strong>Acciones prácticas</strong><small>Pasos, recetas o listas a partir de lo que indique la fuente.</small></div>
+      <div><span aria-hidden="true">⌕</span><strong>Búsqueda inteligente</strong><small>Encuentra conceptos dentro de tu biblioteca. Función futura.</small></div>
+      <div><span aria-hidden="true">⇄</span><strong>Sincronización</strong><small>Tu biblioteca entre dispositivos. Función futura.</small></div>
+    </div>
+    <h3>Planes que estamos evaluando</h3>
+    <div class="pro-plan-grid" role="list" aria-label="Planes de ReWatch">
+      <div class="pro-plan" role="listitem"><span>GRATIS · ACTUAL</span><strong>$0</strong><small>Guardar, organizar, buscar y respaldar enlaces.</small></div>
+      <div class="pro-plan pro-plan-featured" role="listitem"><span>PRO · PROPUESTO</span><strong>$79 <i>MXN/mes</i></strong><small>Hasta 20 resúmenes IA por mes y funciones adicionales cuando estén listas.</small></div>
+      <div class="pro-plan" role="listitem"><span>CREATOR · PROPUESTO</span><strong>$149 <i>MXN/mes</i></strong><small>Hasta 80 resúmenes y herramientas avanzadas en desarrollo.</small></div>
+    </div>
+    <p class="pro-legal-note">Los precios son hipótesis, no ofertas de contratación. Pro y Creator aún no se pueden comprar. La IA necesita texto o transcripciones autorizadas: un enlace por sí solo no permite analizar todo el video.</p>
+    <div class="pro-dialog-actions">
+      <a class="pro-details-link" href="./pro.html">Ver detalles y ejemplo <span aria-hidden="true">↗</span></a>
+      <button type="button" class="pro-later" onclick="closeProOffer()">Seguir con ReWatch gratis</button>
+    </div>
+  </div>
+</dialog>
 
 <div id="toast"></div>
 
@@ -756,6 +798,19 @@ function deleteItem(id){if(storageReadFailed){showToast('⚠️ Revisa el almace
 function addItem(item){if(storageReadFailed){showToast('⚠️ No se puede escribir: error en datos guardados');return false;}if(alreadySaved(item.url)){showToast('Este video ya está guardado');return false;}const previous=items;items=[item,...items];const ok=save();if(!ok){items=previous;return false;}renderTabs();renderCategories();renderGrid();showToast('✅ Video guardado');return true;}
 
 let tt; function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2500); }
+
+function openProOffer(){
+  const dialog=document.getElementById('pro-dialog');
+  if(!dialog)return;
+  if(typeof dialog.showModal==='function' && !dialog.open)dialog.showModal();
+  else if(typeof dialog.showModal!=='function')dialog.setAttribute('open','');
+}
+function closeProOffer(){
+  const dialog=document.getElementById('pro-dialog');
+  if(!dialog)return;
+  if(typeof dialog.close==='function' && dialog.open)dialog.close();
+  else dialog.removeAttribute('open');
+}
 
 function rmModal(dismissNative=true){
   document.querySelectorAll('.overlay').forEach(o=>o.remove());
