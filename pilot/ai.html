@@ -35,6 +35,17 @@
 const API_ENDPOINT=__REWATCH_AI_ENDPOINT_JSON__;
 const $=id=>document.getElementById(id);
 let lastResult=null;
+// Prefill only a safe public link from the user's saved library. Never put the invite
+// token or the transcript in a query string; the user must supply text and consent.
+const requestedUrl=new URLSearchParams(window.location.search).get('url');
+if(requestedUrl){
+  try{
+    const link=new URL(requestedUrl);
+    if((link.protocol==='https:'||link.protocol==='http:') && !link.username && !link.password)
+      $('url').value=link.href;
+  }catch{}
+  if(window.history?.replaceState)window.history.replaceState({},'',window.location.pathname);
+}
 $('text').addEventListener('input',()=>$('count').textContent=$('text').value.length);
 function fillList(id,values){
   const node=$(id);node.replaceChildren();
