@@ -198,7 +198,14 @@ export default {
     // Readiness check does not call the AI provider, consume credits or expose secrets.
     if (url.pathname === '/healthz') {
       if (request.method !== 'GET') return json({error:'Método no permitido'},405,approved);
-      const ready=Boolean(env.DB && env.OPENAI_API_KEY && expected && expected.startsWith('https://'));
+      let ready=Boolean(env.DB && env.OPENAI_API_KEY && expected && expected.startsWith('https://'));
+      if (ready) {
+        try {
+          await env.DB.prepare('SELECT token_hash FROM pilot_accounts LIMIT 1').first();
+          await env.DB.prepare('SELECT day FROM pilot_global_attempts LIMIT 1').first();
+          await env.DB.prepare('SELECT month FROM pilot_global_usage LIMIT 1').first();
+        } catch { ready=false; }
+      }
       return json({status:ready?'ready':'not_configured'},ready?200:503,approved);
     }
     if (url.pathname !== '/v1/ai/summaries') return json({error:'No encontrado'},404,approved);
