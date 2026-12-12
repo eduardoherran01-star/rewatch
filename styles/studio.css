@@ -246,3 +246,9 @@ body{background:#f6f5f0;font-family:'DM Sans',system-ui,sans-serif}
 @media(max-width:1050px){.upgrade-offer{margin-left:18px;margin-right:18px}}
 @media(max-width:720px){.upgrade-offer{margin:0 14px 24px;grid-template-columns:1fr;min-height:0}.upgrade-copy{padding:23px 24px}.upgrade-copy h2{font-size:30px;max-width:450px}.upgrade-visual{display:none}.pro-dialog-inner{padding:23px 17px}.pro-plan-grid{grid-template-columns:1fr}.pro-plan{gap:5px}.pro-plan>strong{font-size:22px}}
 @media(max-width:480px){.header-upgrade{font-size:11px;padding:8px}.header-upgrade span{display:none}.pro-benefits{grid-template-columns:1fr}.pro-dialog h2{font-size:30px}.upgrade-copy h2{font-size:27px}}
+
+
+/* Available only after backend deployment. It is a private pilot entry, not checkout. */
+.btn-ai-from-detail{display:block;width:100%;margin:10px 0 8px;padding:12px 14px;text-decoration:none;text-align:center;background:#ede6fc;color:#5d2fb7;border:1px solid #c8b3ed;border-radius:13px;font-size:12px;font-weight:900;line-height:1.4}
+.btn-ai-from-detail:focus-visible{outline:3px solid #8658f3;outline-offset:3px}
+.pro-details-link[hidden]{display:none!important}
