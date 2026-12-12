@@ -245,7 +245,10 @@ export default {
     try {
       const summary=await generateSummary(source,env);
       return json({summary},200,approved);
-    } catch {
+    } catch (error) {
+      // Operational diagnostic only: never log invite tokens, submitted text or API credentials.
+      const message = error instanceof Error ? error.message : 'unknown_error';
+      console.error('ReWatch AI summary failed:', message);
       await releaseCredit(env.DB,hash,month);
       return json({error:'No se pudo generar el resumen. Inténtalo más tarde.'},502,approved);
     }
