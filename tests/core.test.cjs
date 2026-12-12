@@ -244,3 +244,40 @@ test('old saved videos without openedAt remain valid, malformed openedAt is reje
   assert.equal(sandbox.validItem({...item,openedAt:'2026-12-11T10:00:00.000Z'}),true);
   assert.equal(sandbox.validItem({...item,openedAt:'not-a-date'}),false);
 });
+
+test('ReWatch Pro is discoverable from the main app with honest upgrade pricing',()=>{
+  assert.match(html,/class="header-upgrade"/);
+  assert.match(html,/id="upgrade-offer"/);
+  assert.match(html,/id="pro-dialog"/);
+  assert.match(html,/onclick="openProOffer\(\)"/);
+  assert.match(html,/role="list" aria-label="Planes de ReWatch"/);
+  assert.match(html,/GRATIS · ACTUAL/);
+  assert.match(html,/PRO · PROPUESTO/);
+  assert.match(html,/CREATOR · PROPUESTO/);
+  assert.match(html,/\$79/);
+  assert.match(html,/\$149/);
+  assert.match(html,/Los precios son hipótesis, no ofertas de contratación/);
+  assert.match(html,/Pro y Creator aún no se pueden comprar/);
+  assert.match(html,/href="\.\/pro.html"/);
+});
+test('ReWatch Pro dialog has accessible labels and functioning close button wiring',()=>{
+  assert.match(html,/<dialog id="pro-dialog"[^>]*aria-labelledby="pro-dialog-title"/);
+  assert.match(html,/id="pro-dialog-title"/);
+  assert.match(html,/onclick="closeProOffer\(\)"/);
+  assert.equal(typeof sandbox.openProOffer,'function');
+  assert.equal(typeof sandbox.closeProOffer,'function');
+  const element={open:false,showModal(){this.open=true},close(){this.open=false}};
+  const before=sandbox.document;
+  sandbox.document={getElementById(id){return id==='pro-dialog'?element:null}};
+  try{
+    sandbox.openProOffer();
+    assert.equal(element.open,true);
+    sandbox.closeProOffer();
+    assert.equal(element.open,false);
+  }finally{sandbox.document=before;}
+});
+test('ReWatch Pro preview is not presented as functioning checkout or automatic transcript access',()=>{
+  assert.doesNotMatch(html,/checkout\.stripe\.com|buy\.stripe\.com|stripe\.redirectToCheckout/);
+  assert.match(html,/un enlace por sí solo no permite analizar todo el video/i);
+  assert.match(html,/Sincronización/);
+});
