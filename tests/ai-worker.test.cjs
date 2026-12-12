@@ -188,3 +188,25 @@ test('payload with malformed JSON gets 400 without charging a pilot attempt',asy
   assert.equal(result.status,400);
   assert.equal(env.DB.state.dailyGlobal,0);
 });
+
+test('readiness probes configured D1 schema without consuming AI credits',async()=>{
+  const {default:handler}=await import(url);
+  const db=dbMock();
+  let prepared=[];
+  const original=db.prepare;
+  db.prepare=(sql)=>{prepared.push(sql);return original(sql)};
+  const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'test',DB:db};
+  const response=await handler.fetch(new Request('https://pilot.example.workers.dev/healthz',{method:'GET'}),env);
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).status,'ready');
+  assert.equal(prepared.length,3);
+  assert.equal(db.state.dailyGlobal,0);
+  assert.equal(db.state.used,0);
+});
+test('readiness returns 503 if the D1 database is not provisioned',async()=>{
+  const {default:handler}=await import(url);
+  const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'test',DB:{prepare(){throw new Error('no schema')}}};
+  const response=await handler.fetch(new Request('https://pilot.example.workers.dev/healthz',{method:'GET'}),env);
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).status,'not_configured');
+});
