@@ -36,6 +36,8 @@ jobs:
       - name: Test ReWatch
         run: npm test
       - name: Build web version
+        env:
+          REWATCH_AI_ENDPOINT: https://rewatch-ai-private.eduardoherran01.workers.dev/v1/ai/summaries
         run: npm run build:web
       - name: Add no-Jekyll marker
         run: touch www/.nojekyll
