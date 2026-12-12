@@ -11,4 +11,4 @@ OPENAI_MODEL = "gpt-5.4-mini"
 [[d1_databases]]
 binding = "DB"
 database_name = "rewatch-ai-pilot"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "b90be3f1-75be-4e15-b966-11d702f3a47e"
