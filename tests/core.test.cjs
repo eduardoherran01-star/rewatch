@@ -143,7 +143,7 @@ test('Studio homepage uses a different editorial structure with a featured secti
   for(const id of ['overview','spotlight','library-section','grid','search-input','stat-pending','stat-due','stat-done']){
     assert.ok(html.includes('id="'+id+'"'),'Missing '+id);
   }
-  assert.match(html,/studio\.css\?v=4/);
+  assert.match(html,/studio\.css\?v=5/);
   assert.match(html,/REWATCH · STUDIO 2\.0/);
   const css=fs.readFileSync(require('node:path').join(__dirname,'..','styles','studio.css'),'utf8');
   for(const rule of ['.welcome','.spotlight-card','.card-thumb','.dashboard-strip','@media(max-width:720px)']){
