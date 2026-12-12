@@ -1,7 +1,7 @@
 // Simple same-origin offline shell cache; no cross-origin video content is cached.
-const CACHE='rewatch-shell-v6';
+const CACHE='rewatch-shell-v7';
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(['./index.html','./sw.js','./styles/aurora.css','./styles/studio.css','./scripts/app-badge.js','./icons/rewatch-social.png'])));
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(['./index.html','./sw.js','./styles/aurora.css','./styles/studio.css','./scripts/app-badge.js','./scripts/ai-config.js','./icons/rewatch-social.png'])));
   self.skipWaiting();
 });
 self.addEventListener('activate',event=>{
