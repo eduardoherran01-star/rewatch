@@ -1,0 +1,45 @@
+name: ReWatch — publish built web assets to Cloudflare Pages (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type PUBLISH to authorize deploying only the web build'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  deploy-assets:
+    if: github.ref == 'refs/heads/development' && inputs.confirmation == 'PUBLISH'
+    runs-on: ubuntu-latest
+    environment: web-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+      REWATCH_AI_ENDPOINT: ${{ vars.REWATCH_AI_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure Cloudflare configuration exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          for key in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_PAGES_PROJECT; do
+            if [[ -z "${!key:-}" ]]; then echo "::error::Cloudflare missing $key";exit 1;fi
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build public static assets (not the repo source)
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+          npm run build:web
+          test -f www/index.html
+          test ! -f www/api/worker.mjs
+          test ! -f www/docs/PROTECCION_IP_Y_REPOSITORIO.md
+      - name: Publish only www directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 pages deploy www --project-name "$CLOUDFLARE_PAGES_PROJECT" --branch production --commit-dirty=true

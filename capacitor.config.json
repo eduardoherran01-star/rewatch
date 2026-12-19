@@ -1,0 +1,8 @@
+{
+  "appId": "com.rewatch.app",
+  "appName": "ReWatch",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
