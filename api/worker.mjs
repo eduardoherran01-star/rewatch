@@ -417,6 +417,7 @@ export default {
       try { source=await publicDescription(source.url); }
       catch (e) {return json({error:e instanceof Error ? e.message : 'No hay información pública suficiente'},422,approved);}
     }
+    if(source.type==='video_link' && !env.SUPADATA_API_KEY) return json({error:'La transcripción automática aún no está habilitada. Configura SUPADATA_API_KEY en Cloudflare.'},503,approved);
     const month=currentMonth();
     let reservation;
     try { reservation=await reserveCredit(

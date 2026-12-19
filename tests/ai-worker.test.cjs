@@ -271,6 +271,7 @@ test('missing transcript provider key does not create misleading summary',async(
  const {default:handler}=await import(url);
  const db=dbMock();const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'private',DB:db};
  const result=await handler.fetch(req({sourceType:'video_link',url:'https://www.facebook.com/share/v/abc/',consent:true}),env);
- assert.equal(result.status,502);
+ assert.equal(result.status,503);
+ assert.match((await result.json()).error,/SUPADATA_API_KEY/);
  assert.equal(db.state.used,0);
 });
