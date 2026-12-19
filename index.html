@@ -770,6 +770,7 @@ function renderGrid(){
         </div>
         <div class="card-title">${esc(item.title)}</div>
         ${item.category?`<div class="card-category">📁 ${esc(item.category)}</div>`:''}
+        ${validAiSummary(item.aiSummary)?'<div class="card-category">✦ Resumen IA guardado</div>':''}
         ${reminderDue(item)?'<div class="card-category reminder-due">🔔 Recordatorio pendiente</div>':''}
         <div class="card-footer">
           <span class="card-days ${ex?'ex':''}">${dl(item)}</span>
@@ -809,8 +810,31 @@ function showAiPilotAccess(){
   const link=document.getElementById('pro-ai-try');
   if(link)link.hidden=!aiPilotEnabled();
 }
-function aiPilotLink(url){
-  return './ai.html'+(safeUrl(url)?'?url='+encodeURIComponent(safeUrl(url)):'');
+function aiPilotLink(url,id){
+  const params=new URLSearchParams();
+  if(safeUrl(url))params.set('url',safeUrl(url));
+  if(id!==undefined && id!==null)params.set('item',String(id));
+  return './ai.html'+(params.toString()?'?'+params.toString():'');
+}
+function validAiSummary(value){
+  return !!value && typeof value==='object' && !Array.isArray(value) &&
+    typeof value.mainIdea==='string' && value.mainIdea.length<=800 &&
+    Array.isArray(value.bullets) && value.bullets.length<=6 &&
+    value.bullets.every(s=>typeof s==='string'&&s.length<=800) &&
+    Array.isArray(value.actions) && value.actions.length<=6 &&
+    value.actions.every(s=>typeof s==='string'&&s.length<=800) &&
+    typeof value.limitations==='string' && value.limitations.length<=600 &&
+    typeof value.label==='string' && value.label.length<=100;
+}
+function renderSavedAiSummary(item){
+  const s=item.aiSummary;
+  if(!validAiSummary(s))return '';
+  return '<section style="border:1px solid #ddd1f5;background:#faf7ff;border-radius:14px;padding:15px;margin:12px 0">'+
+    '<p style="font-size:12px;color:#663ab1;font-weight:800;margin-bottom:7px">✦ '+esc(s.label)+'</p>'+
+    '<p style="font-size:13px;font-weight:700;overflow-wrap:anywhere;margin-bottom:9px">'+esc(s.mainIdea)+'</p>'+
+    (s.bullets.length?'<ul style="padding-left:19px;margin:5px 0 10px;font-size:12px">'+s.bullets.map(v=>'<li style="margin:5px 0;overflow-wrap:anywhere">'+esc(v)+'</li>').join('')+'</ul>':'')+
+    (s.actions.length?'<p style="font-size:12px;font-weight:700;margin:8px 0 4px">Acciones sugeridas</p><ul style="padding-left:19px;font-size:12px">'+s.actions.map(v=>'<li style="margin:5px 0;overflow-wrap:anywhere">'+esc(v)+'</li>').join('')+'</ul>':'')+
+    '<p style="font-size:11px;color:#766d84;overflow-wrap:anywhere;margin-top:8px">'+esc(s.limitations)+'</p></section>';
 }
 function openProOffer(){
   const dialog=document.getElementById('pro-dialog');
@@ -991,7 +1015,8 @@ function openDetail(id){
       ${item.category?`<p class="card-category">📁 ${esc(item.category)}</p>`:''}
       ${item.reminderAt?`<p style="font-size:12px;margin-bottom:8px" class="${reminderDue(item)?'reminder-due':''}">${esc(reminderLabel(item))}</p>`:''}
       ${item.notes?`<p style="font-size:12px;color:#777;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px">${esc(item.notes)}</p>`:''}
-      ${aiPilotEnabled()?'<a class="btn-ai-from-detail" id="ai-from-detail" href="'+esc(aiPilotLink(item.url))+'">✦ Resumir con IA · beta privada ↗</a>':''}
+      ${renderSavedAiSummary(item)}
+      ${aiPilotEnabled()?'<a class="btn-ai-from-detail" id="ai-from-detail" href="'+esc(aiPilotLink(item.url,item.id))+'">✦ '+(validAiSummary(item.aiSummary)?'Actualizar resumen IA':'Resumir con IA')+' · beta privada ↗</a>':''}
       <button class="btn-back" style="width:100%;margin-top:4px" id="edit-from-detail">✏️ Editar video</button>
       <div class="det-actions">
         <a href="${esc(safeUrl(item.url)||"#")}" target="_blank" rel="noopener noreferrer" class="btn-open" id="open-video-from-detail">Abrir video ↗</a>
