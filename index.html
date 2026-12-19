@@ -1040,8 +1040,15 @@ function checkInstall(){
 
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 
+function refreshLibraryFromStorage(){
+  if(storageReadFailed)return;
+  load();
+  renderTabs();renderCategories();renderGrid();
+}
 function init(){
   load();
+  window.addEventListener('pageshow',event=>{if(event.persisted)refreshLibraryFromStorage();});
+  window.addEventListener('storage',event=>{if(event.key==='rw3')refreshLibraryFromStorage();});
   showAiPilotAccess();
   if(window.ReWatchBadge)window.ReWatchBadge.setup();
   renderPlatformStrip();
