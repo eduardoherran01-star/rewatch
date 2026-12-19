@@ -37,7 +37,9 @@ const $=id=>document.getElementById(id);
 let lastResult=null;
 // Prefill only a safe public link from the user's saved library. Never put the invite
 // token or the transcript in a query string; the user must supply text and consent.
-const requestedUrl=new URLSearchParams(window.location.search).get('url');
+const params=new URLSearchParams(window.location.search);
+const requestedUrl=params.get('url');
+const requestedItemId=params.get('item');
 if(requestedUrl){
   try{
     const link=new URL(requestedUrl);
@@ -45,6 +47,42 @@ if(requestedUrl){
       $('url').value=link.href;
   }catch{}
   if(window.history?.replaceState)window.history.replaceState({},'',window.location.pathname);
+}
+// An AI result may be associated with a saved link in the same browser and origin.
+function canonicalLink(value){
+  try {
+    const u=new URL(value);if(!['https:','http:'].includes(u.protocol)||u.username||u.password)return null;
+    u.hash='';return u.href;
+  }catch{return null;}
+}
+function saveSummaryToLibrary(summary){
+  if(!requestedItemId || !requestedUrl)return 'not_requested';
+  if(!/^[a-zA-Z0-9_.-]{1,80}$/.test(requestedItemId))return 'not_found';
+  const original=canonicalLink(requestedUrl);
+  if(!original || original!==canonicalLink($('url').value))return 'not_found';
+  const result={
+    mainIdea:summary.mainIdea,bullets:summary.bullets,actions:summary.actions,
+    limitations:summary.limitations,label:summary.label,sourceType:summary.sourceType,
+    savedAt:new Date().toISOString()
+  };
+  if(typeof result.mainIdea!=='string'||result.mainIdea.length>800||
+    !Array.isArray(result.bullets)||result.bullets.length>6||
+    !result.bullets.every(s=>typeof s==='string'&&s.length<=800)||
+    !Array.isArray(result.actions)||result.actions.length>6||
+    !result.actions.every(s=>typeof s==='string'&&s.length<=800)||
+    typeof result.limitations!=='string'||result.limitations.length>600||
+    typeof result.label!=='string'||result.label.length>100)return 'invalid';
+  try {
+    const raw=localStorage.getItem('rw3');
+    if(raw===null)return 'not_found';
+    const list=JSON.parse(raw);
+    if(!Array.isArray(list)||!list.every(entry=>entry&&typeof entry==='object'&&!Array.isArray(entry)))return 'invalid';
+    const idx=list.findIndex(entry=>String(entry.id)===requestedItemId&&canonicalLink(entry.url)===original);
+    if(idx<0)return 'not_found';
+    list[idx]={...list[idx],aiSummary:result};
+    localStorage.setItem('rw3',JSON.stringify(list));
+    return 'saved';
+  } catch {return 'unavailable';}
 }
 $('text').addEventListener('input',()=>$('count').textContent=$('text').value.length);
 function fillList(id,values){
@@ -77,8 +115,12 @@ $('run').addEventListener('click',async()=>{
     fillList('actions',summary.actions);
     $('limitations').textContent=summary.limitations||'Comprobar los datos en la fuente original.';
     $('result').classList.add('visible');
-    $('status').textContent='Resumen generado.';
-    $('status').className='success';
+    const saved=saveSummaryToLibrary(summary);
+    $('status').textContent=saved==='saved'?
+      'Resumen generado y guardado en tu biblioteca. Regresa a ReWatch para verlo.':
+      saved==='not_requested'?'Resumen generado. Abre un video guardado desde ReWatch para asociarlo.':
+      'Resumen generado, pero no se pudo asociar al video. Copia el resumen antes de salir.';
+    $('status').className=saved==='saved'||saved==='not_requested'?'success':'error';
   }catch(error){$('status').textContent=error.message||'Error de conexión';$('status').className='error'}
   finally{button.disabled=false}
 });
