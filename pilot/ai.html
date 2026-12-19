@@ -37,9 +37,8 @@ const $=id=>document.getElementById(id);
 let lastResult=null;
 // Prefill only a safe public link from the user's saved library. Never put the invite
 // token or the transcript in a query string; the user must supply text and consent.
-const params=new URLSearchParams(window.location.search);
-const requestedUrl=params.get('url');
-const requestedItemId=params.get('item');
+const requestedUrl=new URLSearchParams(window.location.search).get('url');
+const requestedItemId=new URLSearchParams(window.location.search).get('item');
 if(requestedUrl){
   try{
     const link=new URL(requestedUrl);
