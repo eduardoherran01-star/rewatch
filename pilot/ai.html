@@ -7,18 +7,23 @@
 </style></head>
 <body>
 <main>
-<header><div class="eyebrow">ReWatch · acceso anticipado</div><h1>Tu video, convertido en ideas.</h1><p>Pega una transcripción o un texto autorizado para obtener un resumen útil. ReWatch no puede ver un video solo por recibir su enlace.</p></header>
+<header><div class="eyebrow">ReWatch · acceso anticipado</div><h1>Tu biblioteca, convertida en ideas.</h1><p>Prueba primero el análisis automático del enlace: ReWatch intentará resumir una descripción pública detallada, si existe. Esto no equivale a escuchar o visualizar el video; cuando no haya datos suficientes lo indicará sin generar un resumen.</p></header>
 <section><h2>✨ ReWatch AI · Piloto</h2>
 <p class="notice">Prueba privada. Solo funciona con un código de invitación válido y cuando el servidor de IA esté habilitado. Los textos se envían al proveedor de IA únicamente con tu consentimiento.</p>
 <label for="token">Código privado de acceso</label><input id="token" type="password" autocomplete="off" placeholder="Código de invitación" minlength="32" maxlength="128"/>
 <div class="hint">Tu código se conserva solo en la memoria de esta página; no se guarda en el navegador.</div>
+<label for="url">Enlace de video para análisis automático</label>
+<input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"/>
+<div class="hint">Se consultará únicamente la descripción pública disponible en plataformas compatibles; no se descarga audio ni video.</div>
+<button id="auto-run" type="button" style="margin-top:15px">✦ Analizar enlace automáticamente · beta</button>
+<hr style="border:0;border-top:1px solid #e6dff2;margin:25px 0 15px"/>
+<p class="hint">Alternativa: si tienes una transcripción o notas autorizadas, también puedes resumirlas manualmente.</p>
 <label for="source">¿Qué información estás proporcionando?</label>
 <select id="source"><option value="user_transcript">Transcripción que tengo derecho a utilizar</option><option value="authorized_captions">Subtítulos autorizados</option><option value="description">Solo descripción del video</option><option value="user_notes">Mis notas personales</option></select>
-<label for="url">Enlace del video (opcional)</label><input id="url" type="url" placeholder="https://www.youtube.com/..." autocomplete="off"/>
 <label for="text">Transcripción, descripción o notas</label><textarea id="text" maxlength="25000" placeholder="Pega aquí al menos 80 caracteres de contenido permitido para analizar..."></textarea>
 <div class="hint"><span id="count">0</span> / 25,000 caracteres. No se descarga ni se extrae contenido automáticamente de las plataformas.</div>
 <div class="check"><input id="consent" type="checkbox"/><label for="consent">Confirmo que tengo permiso para procesar este contenido y acepto enviarlo al proveedor de IA para generar el resumen.</label></div>
-<button id="run" type="button">Generar resumen con IA</button><p id="status" role="status" aria-live="polite"></p>
+<button id="run" type="button">Resumir texto proporcionado</button><p id="status" role="status" aria-live="polite"></p>
 </section>
 <section id="result" aria-live="polite">
 <span class="pill" id="label"></span>
@@ -90,20 +95,21 @@ function fillList(id,values){
     const li=document.createElement('li');li.textContent=value;node.appendChild(li);
   }
 }
-$('run').addEventListener('click',async()=>{
+async function runSummary(automatic=false){
   $('status').textContent='';$('status').className='';$('result').classList.remove('visible');
   const token=$('token').value.trim();
   const text=$('text').value.trim();
   if(!API_ENDPOINT){$('status').textContent='El servidor de IA aún no está habilitado.';$('status').className='error';return}
   if(!/^[A-Za-z0-9_-]{32,128}$/.test(token)){$('status').textContent='Introduce un código privado de acceso válido.';$('status').className='error';return}
-  if(text.length<80||text.length>25000){$('status').textContent='Pega entre 80 y 25,000 caracteres.';$('status').className='error';return}
+  if(!automatic && (text.length<80||text.length>25000)){$('status').textContent='Pega entre 80 y 25,000 caracteres.';$('status').className='error';return}
+  if(automatic && !canonicalLink($('url').value)){$('status').textContent='Introduce un enlace HTTPS público de video.';$('status').className='error';return}
   if(!$('consent').checked){$('status').textContent='Debes confirmar tu permiso y consentimiento.';$('status').className='error';return}
-  const button=$('run');button.disabled=true;
+  const button=$(automatic?'auto-run':'run');button.disabled=true;
   $('status').textContent='Generando un resumen fundamentado...';
   try{
     const response=await fetch(API_ENDPOINT,{method:'POST',headers:{
       Authorization:'Bearer '+token,'Content-Type':'application/json'
-    },body:JSON.stringify({sourceType:$('source').value,sourceText:text,url:$('url').value.trim(),consent:true})});
+    },body:JSON.stringify(automatic?{sourceType:'link_metadata',url:$('url').value.trim(),consent:true}:{sourceType:$('source').value,sourceText:text,url:$('url').value.trim(),consent:true})});
     let payload={};try{payload=await response.json()}catch{}
     if(!response.ok)throw new Error(payload.error||'Error de servicio ('+response.status+')');
     const summary=payload.summary;if(!summary||!Array.isArray(summary.bullets))throw new Error('Formato del resumen inválido');
@@ -122,7 +128,9 @@ $('run').addEventListener('click',async()=>{
     $('status').className=saved==='saved'||saved==='not_requested'?'success':'error';
   }catch(error){$('status').textContent=error.message||'Error de conexión';$('status').className='error'}
   finally{button.disabled=false}
-});
+}
+$('run').addEventListener('click',()=>runSummary(false));
+$('auto-run').addEventListener('click',()=>runSummary(true));
 $('copy').addEventListener('click',async()=>{
   if(!lastResult)return;
   const s=lastResult;
