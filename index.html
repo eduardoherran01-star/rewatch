@@ -811,10 +811,10 @@ function showAiPilotAccess(){
   if(link)link.hidden=!aiPilotEnabled();
 }
 function aiPilotLink(url,id){
-  const params=new URLSearchParams();
-  if(safeUrl(url))params.set('url',safeUrl(url));
-  if(id!==undefined && id!==null)params.set('item',String(id));
-  return './ai.html'+(params.toString()?'?'+params.toString():'');
+  const params=[];
+  if(safeUrl(url))params.push('url='+encodeURIComponent(safeUrl(url)));
+  if(id!==undefined && id!==null)params.push('item='+encodeURIComponent(String(id)));
+  return './ai.html'+(params.length?'?'+params.join('&'):'');
 }
 function validAiSummary(value){
   return !!value && typeof value==='object' && !Array.isArray(value) &&
