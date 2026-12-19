@@ -7,20 +7,15 @@
 </style></head>
 <body>
 <main>
-<header><div class="eyebrow">ReWatch · acceso anticipado</div><h1>Tu biblioteca, convertida en ideas.</h1><p>Prueba primero el análisis automático del enlace: ReWatch intentará resumir una descripción pública detallada, si existe. Esto no equivale a escuchar o visualizar el video; cuando no haya datos suficientes lo indicará sin generar un resumen.</p></header>
+<header><div class="eyebrow">ReWatch · acceso anticipado</div><h1>Guarda el enlace. ReWatch crea las notas.</h1><p>Pega el enlace público de un video de Facebook, Instagram, TikTok o YouTube. Cuando el proveedor de transcripciones esté habilitado y pueda acceder al video, ReWatch analizará lo que se dice en él sin pedirte archivos ni notas.</p></header>
 <section><h2>✨ ReWatch AI · Piloto</h2>
 <p class="notice">Prueba privada. Solo funciona con un código de invitación válido y cuando el servidor de IA esté habilitado. Los textos se envían al proveedor de IA únicamente con tu consentimiento.</p>
 <label for="token">Código privado de acceso</label><input id="token" type="password" autocomplete="off" placeholder="Código de invitación" minlength="32" maxlength="128"/>
 <div class="hint">Tu código se conserva solo en la memoria de esta página; no se guarda en el navegador.</div>
-<label for="url">Enlace de video para análisis automático</label>
+<label for="url">Enlace directo de tu video</label>
 <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"/>
-<div class="hint">Se consultará únicamente la descripción pública disponible en plataformas compatibles; no se descarga audio ni video.</div>
+<div class="hint">La transcripción se obtiene a través de un proveedor externo y se envía a OpenAI para elaborar el resumen, solo con tu consentimiento. Solo videos públicos accesibles; no se suben archivos.</div>
 <button id="auto-run" type="button" style="margin-top:15px">✦ Analizar enlace automáticamente · beta</button>
-<hr style="border:0;border-top:1px solid #e6dff2;margin:25px 0 15px"/>
-<h2>🎙 Analizar audio o video</h2>
-<p class="hint">Selecciona un archivo que tienes derecho a procesar (MP3, MP4, M4A, WAV, WEBM, OGG o FLAC; máximo 20 MB). La IA transcribirá la voz y creará el resumen. No interpreta las imágenes.</p>
-<label for="media">Archivo autorizado</label><input id="media" type="file" accept=".mp3,.mp4,.m4a,.mpeg,.mpga,.wav,.ogg,.webm,.flac,audio/*,video/mp4,video/webm"/>
-<button id="media-run" type="button" style="margin-top:14px">✦ Transcribir y resumir archivo</button>
 <hr style="border:0;border-top:1px solid #e6dff2;margin:25px 0 15px"/>
 <p class="hint">Alternativa: también puedes pegar notas o una transcripción autorizada.</p>
 <label for="source">¿Qué información estás proporcionando?</label>
@@ -45,7 +40,6 @@
 const API_ENDPOINT=__REWATCH_AI_ENDPOINT_JSON__;
 const $=id=>document.getElementById(id);
 let lastResult=null;
-const UPLOAD_ENDPOINT=API_ENDPOINT?API_ENDPOINT.replace(/\/v1\/ai\/summaries$/,'/v1/ai/transcribe-summary'):'';
 // Prefill only a safe public link from the user's saved library. Never put the invite
 // token or the transcript in a query string; the user must supply text and consent.
 const requestedUrl=new URLSearchParams(window.location.search).get('url');
@@ -111,11 +105,11 @@ async function runSummary(automatic=false){
   if(automatic && !canonicalLink($('url').value)){$('status').textContent='Introduce un enlace HTTPS público de video.';$('status').className='error';return}
   if(!$('consent').checked){$('status').textContent='Debes confirmar tu permiso y consentimiento.';$('status').className='error';return}
   const button=$(automatic?'auto-run':'run');button.disabled=true;
-  $('status').textContent='Generando un resumen fundamentado...';
+  $('status').textContent=automatic?'Solicitando la transcripción del video y preparando tus notas...':'Generando un resumen fundamentado...';
   try{
     const response=await fetch(API_ENDPOINT,{method:'POST',headers:{
       Authorization:'Bearer '+token,'Content-Type':'application/json'
-    },body:JSON.stringify(automatic?{sourceType:'link_metadata',url:$('url').value.trim(),consent:true}:{sourceType:$('source').value,sourceText:text,url:$('url').value.trim(),consent:true})});
+    },body:JSON.stringify(automatic?{sourceType:'video_link',url:$('url').value.trim(),consent:true}:{sourceType:$('source').value,sourceText:text,url:$('url').value.trim(),consent:true})});
     let payload={};try{payload=await response.json()}catch{}
     if(!response.ok)throw new Error(payload.error||'Error de servicio ('+response.status+')');
     const summary=payload.summary;if(!summary||!Array.isArray(summary.bullets))throw new Error('Formato del resumen inválido');
@@ -135,30 +129,6 @@ async function runSummary(automatic=false){
   }catch(error){$('status').textContent=error.message||'Error de conexión';$('status').className='error'}
   finally{button.disabled=false}
 }
-$('media-run').addEventListener('click',async()=>{
-  $('status').textContent='';$('status').className='';$('result').classList.remove('visible');
-  const token=$('token').value.trim(), file=$('media').files?.[0];
-  if(!UPLOAD_ENDPOINT){$('status').textContent='El servidor de IA aún no está habilitado.';$('status').className='error';return}
-  if(!/^[A-Za-z0-9_-]{32,128}$/.test(token)){$('status').textContent='Introduce un código privado válido.';$('status').className='error';return}
-  if(!file||file.size>20*1024*1024||file.size<100){$('status').textContent='Selecciona un archivo válido de máximo 20 MB.';$('status').className='error';return}
-  if(!$('consent').checked){$('status').textContent='Confirma tu permiso y consentimiento.';$('status').className='error';return}
-  const button=$('media-run');button.disabled=true;$('status').textContent='Transcribiendo la voz y generando el resumen...';
-  try{
-    const data=new FormData();data.append('file',file);data.append('consent','true');data.append('url',$('url').value.trim());
-    const response=await fetch(UPLOAD_ENDPOINT,{method:'POST',headers:{Authorization:'Bearer '+token},body:data});
-    let payload={};try{payload=await response.json()}catch{}
-    if(!response.ok)throw new Error(payload.error||'Error del servicio ('+response.status+')');
-    const summary=payload.summary;if(!summary||!Array.isArray(summary.bullets))throw new Error('Formato del resumen inválido');
-    lastResult=summary;$('label').textContent=summary.label;$('idea').textContent=summary.mainIdea;
-    fillList('bullets',summary.bullets);fillList('actions',summary.actions);
-    $('limitations').textContent=summary.limitations||'El audio no incluye necesariamente el contenido visual.';
-    $('result').classList.add('visible');
-    const saved=saveSummaryToLibrary(summary);
-    $('status').textContent=saved==='saved'?'Resumen de audio guardado en tu biblioteca.':saved==='not_requested'?'Resumen creado. Entra desde un video guardado para asociarlo.':'Resumen creado, pero no se pudo guardar. Copia el texto antes de salir.';
-    $('status').className=saved==='saved'||saved==='not_requested'?'success':'error';
-  }catch(e){$('status').textContent=e.message||'Error de conexión';$('status').className='error'}
-  finally{button.disabled=false}
-});
 $('run').addEventListener('click',()=>runSummary(false));
 $('auto-run').addEventListener('click',()=>runSummary(true));
 $('copy').addEventListener('click',async()=>{

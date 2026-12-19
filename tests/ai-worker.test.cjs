@@ -243,3 +243,34 @@ test('valid voice recording uses current transcription model then grounds summar
   assert.equal(seen.length,2);
  }finally{global.fetch=old}
 });
+
+test('direct video link uses trusted transcript provider and then OpenAI summary',async()=>{
+ const {default:handler}=await import(url);
+ const previous=global.fetch;const db=dbMock();
+ const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'private',SUPADATA_API_KEY:'private-transcript-key',DB:db};
+ const used=[];
+ global.fetch=async(endpoint,options)=>{
+   used.push(String(endpoint));
+   if(String(endpoint).startsWith('https://api.supadata.ai/v1/transcript')){
+     assert.equal(options.headers['x-api-key'],'private-transcript-key');
+     const u=new URL(endpoint);assert.match(u.searchParams.get('url'),/facebook.com\/share\/v/);
+     return new Response(JSON.stringify({content:'Este video explica cómo organizar correctamente un proyecto, asignar responsabilidades en cada etapa, establecer objetivos y verificar los resultados con revisiones semanales para corregir problemas.',lang:'es'}),{status:200});
+   }
+   assert.match(JSON.parse(options.body).input,/organizar correctamente/);
+   return new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+     mainIdea:'Cómo organizar proyectos',bullets:['Asignar responsabilidades por etapa'],actions:['Revisar los resultados cada semana'],limitations:'La transcripción no representa necesariamente la información visual'
+   })}]}]}),{status:200});
+ };
+ try{
+   const r=await handler.fetch(req({sourceType:'video_link',url:'https://www.facebook.com/share/v/abc/',consent:true}),env);
+   assert.equal(r.status,200);assert.equal((await r.json()).summary.label,'Resumen del audio del video');
+   assert.equal(db.state.used,1);assert.equal(used.length,2);
+ }finally{global.fetch=previous}
+});
+test('missing transcript provider key does not create misleading summary',async()=>{
+ const {default:handler}=await import(url);
+ const db=dbMock();const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'private',DB:db};
+ const result=await handler.fetch(req({sourceType:'video_link',url:'https://www.facebook.com/share/v/abc/',consent:true}),env);
+ assert.equal(result.status,502);
+ assert.equal(db.state.used,0);
+});

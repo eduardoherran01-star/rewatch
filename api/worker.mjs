@@ -77,6 +77,7 @@ const MAX_TEXT = 25000; // ~pilot size, not a provider quota
 const MAX_REQUEST_BYTES = 65000;
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const AUDIO_ENDPOINT = 'https://api.openai.com/v1/audio/transcriptions';
+const TRANSCRIPT_ENDPOINT = 'https://api.supadata.ai/v1/transcript';
 const FILE_EXTENSIONS = new Set(['mp3','mp4','m4a','mpeg','mpga','wav','ogg','webm','flac']);
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const MODEL_ENDPOINT = 'https://api.openai.com/v1/responses';
@@ -117,8 +118,12 @@ async function readJsonWithLimit(request, maxBytes) {
 }
 
 function sourceFromBody(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body) || !(SOURCES.has(body.sourceType) || body.sourceType === 'link_metadata')) throw new Error('Fuente no admitida');
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !(SOURCES.has(body.sourceType) || body.sourceType === 'link_metadata' || body.sourceType === 'video_link')) throw new Error('Fuente no admitida');
   if (body.consent !== true) throw new Error('Confirma que tienes permiso para procesar este texto con IA');
+  if (body.sourceType === 'video_link') {
+    if (typeof body.url !== 'string') throw new Error('Falta el enlace del video');
+    return {type:'video_link',url:platformUrl(body.url).href,videoGrounded:false};
+  }
   if (body.sourceType === 'link_metadata') {
     if (typeof body.url !== 'string') throw new Error('Falta el enlace');
     const url=platformUrl(body.url);
@@ -219,6 +224,43 @@ async function transcribeFile(file, env) {
   return text;
 }
 
+
+async function transcriptFromLink(raw, env, fetcher=fetch) {
+  if(!env.SUPADATA_API_KEY)throw new Error('Falta configurar SUPADATA_API_KEY en Cloudflare para transcribir enlaces.');
+  const url=platformUrl(raw);
+  const headers={'x-api-key':env.SUPADATA_API_KEY};
+  const endpoint=new URL(TRANSCRIPT_ENDPOINT);
+  endpoint.searchParams.set('url',url.href);
+  endpoint.searchParams.set('text','true');
+  endpoint.searchParams.set('mode','auto');
+  const fetchTranscript=async target=>{
+    const response=await fetcher(target,{headers,signal:AbortSignal.timeout(15000)});
+    if(!response.ok){
+      if(response.status===403||response.status===404)throw new Error('Este video no es accesible públicamente para transcripción.');
+      if(response.status===401)throw new Error('La clave de transcripciones está incorrecta o no autorizada.');
+      if(response.status===402||response.status===429)throw new Error('El proveedor de transcripciones alcanzó su cupo o límite.');
+      throw new Error('No se pudo transcribir el enlace (HTTP '+response.status+').');
+    }
+    return {status:response.status,data:await response.json()};
+  };
+  let {status,data}=await fetchTranscript(endpoint.href);
+  if(status===202){
+    if(typeof data.jobId!=='string'||!/^[a-zA-Z0-9_-]{8,100}$/.test(data.jobId))throw new Error('Respuesta de transcripción inválida');
+    const job='https://api.supadata.ai/v1/transcript/'+encodeURIComponent(data.jobId);
+    for(let attempt=0;attempt<8;attempt++){
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      const polled=await fetchTranscript(job);
+      data=polled.data;
+      if(data.status==='failed')throw new Error('La plataforma no pudo transcribir este video.');
+      if(data.status==='completed')break;
+    }
+    if(data.status!=='completed')throw new Error('La transcripción continúa procesándose; el piloto todavía no admite recuperar trabajos largos.');
+  }
+  const text=typeof data.content==='string'?data.content.trim():'';
+  if(text.length<80)throw new Error('No se detectó voz o transcripción suficiente para resumir este video.');
+  return text;
+}
+
 const SUMMARY_SCHEMA = {
   type:'object', additionalProperties:false,
   properties: {
@@ -295,7 +337,7 @@ async function generateSummary(source, env) {
     limitations:parsed.limitations,
     sourceType:source.type,
     videoGrounded:source.videoGrounded,
-    label:source.origin==='uploaded_media' ? 'Resumen basado en audio transcrito' : source.origin==='link_metadata' ? 'Resumen de descripción pública (no del video)' : source.videoGrounded ? 'Resumen basado en transcripción' : source.type==='description' ?
+    label:source.origin==='video_link' ? 'Resumen del audio del video' : source.origin==='uploaded_media' ? 'Resumen basado en audio transcrito' : source.origin==='link_metadata' ? 'Resumen de descripción pública (no del video)' : source.videoGrounded ? 'Resumen basado en transcripción' : source.type==='description' ?
       'Resumen de la descripción' : 'Resumen de notas proporcionadas'
   };
 }
@@ -395,6 +437,10 @@ export default {
       reason==='unauthorized'?401:reason==='configuration'?503:429,approved);
     }
     try {
+      if(source.type==='video_link'){
+        const transcript=await transcriptFromLink(source.url,env);
+        source={...source,text:transcript.slice(0,MAX_TEXT),type:'user_transcript',origin:'video_link',videoGrounded:true,truncated:transcript.length>MAX_TEXT};
+      }
       if(uploadMode){
         const transcript=await transcribeFile(upload,env);
         source.text=transcript.slice(0,MAX_TEXT);
