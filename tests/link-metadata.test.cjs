@@ -17,3 +17,10 @@ test('public link with substantial description is marked ungrounded in video',as
 test('missing metadata cannot create fabricated video summaries',async()=>{
   await assert.rejects(()=>publicDescription('https://youtu.be/example',async()=>new Response('<meta name="description" content="Watch this video">',{status:200,headers:{'content-type':'text/html'}})),/suficientemente detallada/);
 });
+
+test('Facebook shared links follow bounded same-platform redirects',async()=>{
+ const calls=[]; const result=await publicDescription('https://fb.watch/example',async(url)=>{calls.push(url);return calls.length===1?new Response(null,{status:302,headers:{location:'https://www.facebook.com/reel/123'}}):new Response(html,{status:200,headers:{'content-type':'text/html'}})});assert.equal(calls.length,2);assert.equal(result.videoGrounded,false);
+});
+test('redirects to untrusted hosts or login are rejected',async()=>{
+ for(const location of ['https://example.org/video','https://www.facebook.com/login.php'])await assert.rejects(()=>publicDescription('https://fb.watch/example',async()=>new Response(null,{status:302,headers:{location}})));
+});

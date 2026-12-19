@@ -33,8 +33,22 @@ function metadataFields(html){
 }
 async function publicDescription(raw,fetcher=fetch){
   const url=platformUrl(raw);
-  const response=await fetcher(url.href,{method:'GET',redirect:'manual',headers:{Accept:'text/html'},signal:AbortSignal.timeout(8000)});
-  if(response.status!==200)throw new Error('La plataforma no permitió consultar la información pública del enlace');
+  let target=url;
+  let response;
+  const signal=AbortSignal.timeout(8000);
+  const family=u=>['facebook.com','fb.watch'].some(h=>u.hostname===h||u.hostname.endsWith('.'+h))?'facebook': ['youtube.com','youtu.be'].some(h=>u.hostname===h||u.hostname.endsWith('.'+h))?'youtube':u.hostname.endsWith('tiktok.com')?'tiktok':'instagram';
+  for(let hop=0;hop<=4;hop++){
+    response=await fetcher(target.href,{method:'GET',redirect:'manual',headers:{Accept:'text/html'},signal});
+    if(![301,302,303,307,308].includes(response.status))break;
+    const location=response.headers.get('location');
+    await response.body?.cancel().catch(()=>{});
+    if(!location||hop===4)throw new Error('No se pudo resolver el enlace compartido. Usa el enlace directo del video.');
+    const candidate=platformUrl(new URL(location,target).href);
+    if(family(candidate)!==family(url))throw new Error('Redirección fuera de la plataforma no permitida');
+    if(/\/(login|checkpoint|consent|oauth)(\/|\.php|$)/i.test(candidate.pathname))throw new Error('La plataforma requiere iniciar sesión; no hay acceso público autorizado al video.');
+    target=candidate;
+  }
+  if(response.status!==200)throw new Error('La plataforma no permitió consultar la información pública del enlace (HTTP '+response.status+').');
   if(!(response.headers.get('content-type')||'').toLowerCase().includes('text/html'))throw new Error('No hay una descripción pública disponible');
   const reader=response.body?.getReader();
   if(!reader)throw new Error('No se pudo consultar la página pública');
