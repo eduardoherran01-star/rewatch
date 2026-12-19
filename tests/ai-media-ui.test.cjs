@@ -1,0 +1,2 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');
+test('media upload does not ask for user notes and needs consent',()=>{const html=fs.readFileSync('pilot/ai.html','utf8');assert.match(html,/id="media-run"/);assert.match(html,/id="media" type="file"/);assert.match(html,/UPLOAD_ENDPOINT/);assert.match(html,/data.append\('consent','true'\)/)});

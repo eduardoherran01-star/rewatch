@@ -17,7 +17,12 @@
 <div class="hint">Se consultará únicamente la descripción pública disponible en plataformas compatibles; no se descarga audio ni video.</div>
 <button id="auto-run" type="button" style="margin-top:15px">✦ Analizar enlace automáticamente · beta</button>
 <hr style="border:0;border-top:1px solid #e6dff2;margin:25px 0 15px"/>
-<p class="hint">Alternativa: si tienes una transcripción o notas autorizadas, también puedes resumirlas manualmente.</p>
+<h2>🎙 Analizar audio o video</h2>
+<p class="hint">Selecciona un archivo que tienes derecho a procesar (MP3, MP4, M4A, WAV, WEBM, OGG o FLAC; máximo 20 MB). La IA transcribirá la voz y creará el resumen. No interpreta las imágenes.</p>
+<label for="media">Archivo autorizado</label><input id="media" type="file" accept=".mp3,.mp4,.m4a,.mpeg,.mpga,.wav,.ogg,.webm,.flac,audio/*,video/mp4,video/webm"/>
+<button id="media-run" type="button" style="margin-top:14px">✦ Transcribir y resumir archivo</button>
+<hr style="border:0;border-top:1px solid #e6dff2;margin:25px 0 15px"/>
+<p class="hint">Alternativa: también puedes pegar notas o una transcripción autorizada.</p>
 <label for="source">¿Qué información estás proporcionando?</label>
 <select id="source"><option value="user_transcript">Transcripción que tengo derecho a utilizar</option><option value="authorized_captions">Subtítulos autorizados</option><option value="description">Solo descripción del video</option><option value="user_notes">Mis notas personales</option></select>
 <label for="text">Transcripción, descripción o notas</label><textarea id="text" maxlength="25000" placeholder="Pega aquí al menos 80 caracteres de contenido permitido para analizar..."></textarea>
@@ -40,6 +45,7 @@
 const API_ENDPOINT=__REWATCH_AI_ENDPOINT_JSON__;
 const $=id=>document.getElementById(id);
 let lastResult=null;
+const UPLOAD_ENDPOINT=API_ENDPOINT?API_ENDPOINT.replace(/\/v1\/ai\/summaries$/,'/v1/ai/transcribe-summary'):'';
 // Prefill only a safe public link from the user's saved library. Never put the invite
 // token or the transcript in a query string; the user must supply text and consent.
 const requestedUrl=new URLSearchParams(window.location.search).get('url');
@@ -129,6 +135,30 @@ async function runSummary(automatic=false){
   }catch(error){$('status').textContent=error.message||'Error de conexión';$('status').className='error'}
   finally{button.disabled=false}
 }
+$('media-run').addEventListener('click',async()=>{
+  $('status').textContent='';$('status').className='';$('result').classList.remove('visible');
+  const token=$('token').value.trim(), file=$('media').files?.[0];
+  if(!UPLOAD_ENDPOINT){$('status').textContent='El servidor de IA aún no está habilitado.';$('status').className='error';return}
+  if(!/^[A-Za-z0-9_-]{32,128}$/.test(token)){$('status').textContent='Introduce un código privado válido.';$('status').className='error';return}
+  if(!file||file.size>20*1024*1024||file.size<100){$('status').textContent='Selecciona un archivo válido de máximo 20 MB.';$('status').className='error';return}
+  if(!$('consent').checked){$('status').textContent='Confirma tu permiso y consentimiento.';$('status').className='error';return}
+  const button=$('media-run');button.disabled=true;$('status').textContent='Transcribiendo la voz y generando el resumen...';
+  try{
+    const data=new FormData();data.append('file',file);data.append('consent','true');data.append('url',$('url').value.trim());
+    const response=await fetch(UPLOAD_ENDPOINT,{method:'POST',headers:{Authorization:'Bearer '+token},body:data});
+    let payload={};try{payload=await response.json()}catch{}
+    if(!response.ok)throw new Error(payload.error||'Error del servicio ('+response.status+')');
+    const summary=payload.summary;if(!summary||!Array.isArray(summary.bullets))throw new Error('Formato del resumen inválido');
+    lastResult=summary;$('label').textContent=summary.label;$('idea').textContent=summary.mainIdea;
+    fillList('bullets',summary.bullets);fillList('actions',summary.actions);
+    $('limitations').textContent=summary.limitations||'El audio no incluye necesariamente el contenido visual.';
+    $('result').classList.add('visible');
+    const saved=saveSummaryToLibrary(summary);
+    $('status').textContent=saved==='saved'?'Resumen de audio guardado en tu biblioteca.':saved==='not_requested'?'Resumen creado. Entra desde un video guardado para asociarlo.':'Resumen creado, pero no se pudo guardar. Copia el texto antes de salir.';
+    $('status').className=saved==='saved'||saved==='not_requested'?'success':'error';
+  }catch(e){$('status').textContent=e.message||'Error de conexión';$('status').className='error'}
+  finally{button.disabled=false}
+});
 $('run').addEventListener('click',()=>runSummary(false));
 $('auto-run').addEventListener('click',()=>runSummary(true));
 $('copy').addEventListener('click',async()=>{

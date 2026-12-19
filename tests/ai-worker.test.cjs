@@ -211,3 +211,35 @@ test('readiness returns 503 if the D1 database is not provisioned',async()=>{
   assert.equal(response.status,503);
   assert.equal((await response.json()).status,'not_configured');
 });
+
+test('upload endpoint rejects missing authorization and wrong file before paid transcription',async()=>{
+ const {default:handler}=await import(url);
+ const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'test',DB:dbMock()};
+ const data=new FormData();data.append('consent','true');data.append('file',new File(['abc'],'notes.txt',{type:'text/plain'}));
+ const upload='https://pilot.example.workers.dev/v1/ai/transcribe-summary';
+ const invalid=await handler.fetch(new Request(upload,{method:'POST',headers:{Origin:ORIGIN,Authorization:'Bearer '+token},body:data}),env);
+ assert.equal(invalid.status,422);assert.equal(env.DB.state.used,0);
+ const unauthorized=await handler.fetch(new Request(upload,{method:'POST',headers:{Origin:ORIGIN,Authorization:'Bearer bad'},body:data}),env);
+ assert.equal(unauthorized.status,401);
+});
+
+test('valid voice recording uses current transcription model then grounds summary in transcript',async()=>{
+ const {default:handler}=await import(url);
+ const db=dbMock();const env={ALLOWED_ORIGIN:ORIGIN,OPENAI_API_KEY:'test',DB:db};
+ const old=global.fetch, seen=[];
+ global.fetch=async(endpoint,options)=>{
+  seen.push(endpoint);
+  if(endpoint.includes('/audio/transcriptions')){
+   assert.equal(options.body.get('model'),'gpt-transcribe');
+   return new Response(JSON.stringify({text:'Esta grabación explica cómo organizar un proyecto, crear una lista de tareas, asignar responsables, y revisar cada semana los resultados con un equipo de trabajo.'}),{status:200});
+  }
+  assert.match(JSON.parse(options.body).input,/organizar un proyecto/);
+  return new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({mainIdea:'Organizar un proyecto en equipo',bullets:['Definir tareas y responsables'],actions:['Revisar resultados'],limitations:'Solo se analiza la voz, no las imágenes.'})}]}]}),{status:200});
+ };
+ try{
+  const data=new FormData();data.append('consent','true');data.append('file',new File([new Uint8Array(500)],'sample.mp3',{type:'audio/mpeg'}));
+  const result=await handler.fetch(new Request('https://pilot.example.workers.dev/v1/ai/transcribe-summary',{method:'POST',headers:{Origin:ORIGIN,Authorization:'Bearer '+token},body:data}),env);
+  assert.equal(result.status,200);assert.equal((await result.json()).summary.label,'Resumen basado en audio transcrito');assert.equal(db.state.used,1);
+  assert.equal(seen.length,2);
+ }finally{global.fetch=old}
+});
